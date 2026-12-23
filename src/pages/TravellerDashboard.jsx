@@ -229,16 +229,16 @@ export default function TravellerDashboard() {
                         {view === 'My Trips' && (
                             <div className="flex items-center gap-4">
                                 <div className="relative">
-                                    <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                                    <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
                                     <input
                                         type="text"
                                         placeholder="Search trips..."
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
-                                        className="pl-11 pr-4 py-2.5 w-64 rounded-full border border-gray-100 bg-white text-sm focus:outline-none focus:border-navy-400 focus:ring-1 focus:ring-navy-400 transition"
+                                        className="pl-11 pr-4 py-2.5 w-64 rounded-full border border-neutral-100 bg-white text-sm focus:outline-none focus:border-navy-400 focus:ring-1 focus:ring-navy-400 transition"
                                     />
                                 </div>
-                                <button className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-navy-900 hover:bg-navy-800 text-white font-medium text-sm transition cursor-pointer shadow-sm">
+                                <button className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-navy-900 hover:bg-navy-800 text-white font-black text-sm transition shadow-sm">
                                     <Plus size={16} /> New Trip
                                 </button>
                             </div>
@@ -308,7 +308,7 @@ export default function TravellerDashboard() {
                                                     </div>
                                                     <div className="flex-1 py-2 pr-4 flex flex-col">
                                                         <div className="flex items-start justify-between mb-3">
-                                                            <div className={`px-2.5 py-1 text-[10px] uppercase tracking-wider font-bold rounded-md w-fit ${trip.status === 'CONFIRMED' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
+                                                            <div className={`px-2.5 py-1 text-[10px] uppercase tracking-wider font-bold rounded-md w-fit ${trip.status === 'CONFIRMED' ? 'bg-primary-100 text-primary-700' : 'bg-amber-100 text-amber-700'}`}>
                                                                 {trip.status === 'CONFIRMED' ? 'UPCOMING' : trip.status}
                                                             </div>
                                                         </div>

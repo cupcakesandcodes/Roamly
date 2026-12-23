@@ -139,16 +139,16 @@ const AgentDashboard = () => {
     return (
         <>
             <AgentNavbar />
-            <div className="pt-24 pb-16 min-h-screen bg-surface">
+            <div className="pt-24 pb-16 min-h-screen bg-surface-muted">
                 <div className="container mx-auto px-4 max-w-7xl">
 
                     {/* Header Section */}
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
                         <div>
-                            <h1 className="text-3xl font-bold font-heading text-primary-dark">Agent Dashboard</h1>
-                            <p className="text-secondary mt-1">Welcome back! Here's an overview of your trips.</p>
+                            <h1 className="text-3xl font-black font-heading text-navy-900">Agent Dashboard</h1>
+                            <p className="text-text-secondary mt-1">Welcome back! Here's an overview of your trips.</p>
                         </div>
-                        <Link to="/agent/trip-builder" className="btn-primary flex items-center gap-2">
+                        <Link to="/agent/trip-builder" className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-navy-900 hover:bg-navy-800 text-white text-sm font-bold shadow-sm hover:shadow-md transition-all no-underline">
                             <Plus size={20} />
                             Create New Trip
                         </Link>
@@ -161,28 +161,28 @@ const AgentDashboard = () => {
                             label="Total Trips"
                             value={stats.totalTrips}
                             trend="Active listings"
-                            bgColor="bg-sky-500"
+                            bgColor="bg-navy-900"
                         />
                         <StatCard
                             icon={<Users className="text-white" size={24} />}
                             label="Active Travellers"
                             value={stats.activeTravellers}
                             trend="Total booked"
-                            bgColor="bg-rose-500"
+                            bgColor="bg-amber-500"
                         />
                         <StatCard
                             icon={<DollarSign className="text-white" size={24} />}
                             label="Total Revenue"
                             value={`$${stats.totalRevenue.toLocaleString()}`}
                             trend="Expected revenue"
-                            bgColor="bg-amber-500"
+                            bgColor="bg-primary-500"
                         />
                         <StatCard
                             icon={<Star className="text-white" size={24} />}
                             label="Average Rating"
                             value={stats.averageRating}
                             trend="Based on reviews"
-                            bgColor="bg-emerald-600"
+                            bgColor="bg-primary-600"
                         />
                     </div>
 
@@ -190,10 +190,10 @@ const AgentDashboard = () => {
 
                         {/* Active Trips Table */}
                         <div className="lg:col-span-2">
-                            <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 overflow-hidden">
+                            <div className="bg-white rounded-3xl shadow-sm border border-neutral-100 overflow-hidden">
                                 <div className="p-6 border-b border-neutral-100 flex justify-between items-center">
-                                    <h2 className="text-xl font-bold font-heading">Active Trips</h2>
-                                    <button className="text-accent-blue font-medium text-sm hover:underline">View All</button>
+                                    <h2 className="text-xl font-black font-heading text-navy-900">Active Trips</h2>
+                                    <button className="text-amber-600 font-bold text-sm hover:underline no-underline">View All</button>
                                 </div>
                                 <div className="overflow-x-auto">
                                     <table className="w-full">
@@ -222,14 +222,14 @@ const AgentDashboard = () => {
                                                 return (
                                                     <tr key={trip.id} className="hover:bg-neutral-50 transition-colors">
                                                         <td className="py-4 px-6">
-                                                            <Link to={`/trip/${trip.id}`} className="font-bold text-primary-dark hover:text-sky-600 transition-colors">{trip.title}</Link>
-                                                            <p className="text-secondary text-xs mt-1">{trip.duration}</p>
+                                                            <Link to={`/trip/${trip.id}`} className="font-bold text-navy-900 hover:text-amber-600 transition-colors">{trip.title}</Link>
+                                                            <p className="text-text-secondary text-xs mt-1">{trip.duration}</p>
                                                         </td>
                                                         <td className="py-4 px-6">
-                                                            <span className={`px-3 py-1 rounded-full text-xs font-medium
-                                ${status === 'Enrolling' ? 'bg-accent-blue/10 text-accent-blue' : ''}
-                                ${status === 'Full' ? 'bg-accent-terracotta/10 text-accent-terracotta' : ''}
-                                ${status === 'Upcoming' ? 'bg-primary/10 text-primary-dark' : ''}
+                                                            <span className={`px-3 py-1 rounded-full text-xs font-bold
+                                ${status === 'Enrolling' ? 'bg-amber-100 text-amber-700' : ''}
+                                ${status === 'Full' ? 'bg-rose-100 text-rose-700' : ''}
+                                ${status === 'Upcoming' ? 'bg-primary-100 text-primary-700' : ''}
                               `}>
                                                                 {status}
                                                             </span>
@@ -238,14 +238,14 @@ const AgentDashboard = () => {
                                                             <div className="flex items-center gap-2">
                                                                 <div className="w-full bg-neutral-100 rounded-full h-2 max-w-[80px]">
                                                                     <div
-                                                                        className="bg-primary rounded-full h-2"
+                                                                        className="bg-primary-500 rounded-full h-2"
                                                                         style={{ width: `${(filled / total) * 100}%` }}
                                                                     ></div>
                                                                 </div>
                                                                 <span className="text-secondary text-xs">{filled}/{total}</span>
                                                             </div>
                                                         </td>
-                                                        <td className="py-4 px-6 font-medium text-primary-dark">
+                                                        <td className="py-4 px-6 font-bold text-navy-900">
                                                             ${(trip.price || 0).toLocaleString()}
                                                         </td>
                                                         <td className="py-4 px-6 text-right">
@@ -296,21 +296,21 @@ const AgentDashboard = () => {
                                                         </div>
                                                         <p className="text-xs text-secondary mt-0.5 max-w-[140px] truncate" title={tripName}>req. {tripName}</p>
                                                         <div className="flex items-center justify-between mt-3">
-                                                            <span className="text-xs font-medium text-primary-dark bg-neutral-50 px-2 py-1 rounded-md">
+                                                            <span className="text-xs font-bold text-navy-700 bg-neutral-50 px-2 py-1 rounded-md">
                                                                 {request.guests || 1} Guest(s)
                                                             </span>
                                                             <div className="flex gap-2">
                                                                 <button
                                                                     onClick={() => handleUpdateRequestStatus(request.id, request.tripId, 'CONFIRMED', request.guests)}
                                                                     disabled={processingRequest === request.id}
-                                                                    className="text-[10px] px-2 py-1 font-bold text-emerald-600 bg-emerald-50 rounded hover:bg-emerald-100 transition-colors disabled:opacity-50"
+                                                                    className="text-[10px] px-2 py-1 font-bold text-primary-600 bg-primary-100 rounded hover:bg-primary-200 transition-colors disabled:opacity-50"
                                                                 >
                                                                     {processingRequest === request.id ? '...' : 'Accept'}
                                                                 </button>
                                                                 <button
                                                                     onClick={() => handleUpdateRequestStatus(request.id, request.tripId, 'DECLINED', request.guests)}
                                                                     disabled={processingRequest === request.id}
-                                                                    className="text-[10px] px-2 py-1 font-bold text-rose-600 bg-rose-50 rounded hover:bg-rose-100 transition-colors disabled:opacity-50"
+                                                                    className="text-[10px] px-2 py-1 font-bold text-rose-600 bg-rose-100 rounded hover:bg-rose-200 transition-colors disabled:opacity-50"
                                                                 >
                                                                     {processingRequest === request.id ? '...' : 'Decline'}
                                                                 </button>
@@ -323,22 +323,22 @@ const AgentDashboard = () => {
                                     )}
                                 </div>
                                 {agentPendingRequests.length > 0 && (
-                                    <button className="w-full mt-6 text-sm font-medium text-accent-blue hover:text-accent-blue-dark transition-colors">
+                                    <button className="w-full mt-6 text-sm font-bold text-navy-900 hover:text-amber-600 transition-colors no-underline">
                                         View All Requests
                                     </button>
                                 )}
                             </div>
 
-                            <div className="bg-primary text-white rounded-2xl shadow-sm p-6 relative overflow-hidden">
+                            <div className="bg-navy-900 text-white rounded-3xl shadow-sm p-6 relative overflow-hidden">
                                 <div className="relative z-10">
                                     <h3 className="font-bold font-heading text-lg mb-2">Grow Your Business</h3>
                                     <p className="text-sm text-white/80 mb-6">Learn how to optimize your trip listings to attract more travellers.</p>
-                                    <button className="bg-white text-primary-dark font-bold text-sm px-4 py-2 rounded-full hover:bg-neutral-50 transition-colors">
+                                    <button className="bg-white text-navy-900 font-bold text-sm px-4 py-2 rounded-full hover:bg-neutral-100 transition-colors">
                                         Read Guide
                                     </button>
                                 </div>
                                 <div className="absolute -bottom-6 -right-6 w-32 h-32 bg-white/10 rounded-full blur-2xl"></div>
-                                <div className="absolute top-4 -right-2 w-16 h-16 bg-accent-gold/20 rounded-full blur-xl"></div>
+                                <div className="absolute top-4 -right-2 w-16 h-16 bg-amber-400/20 rounded-full blur-xl"></div>
                             </div>
                         </div>
 
@@ -350,14 +350,14 @@ const AgentDashboard = () => {
 }
 
 const StatCard = ({ icon, label, value, trend, bgColor }) => (
-    <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 p-6 flex items-start gap-4">
-        <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${bgColor}`}>
+    <div className="bg-white rounded-3xl shadow-sm border border-neutral-100 p-6 flex items-start gap-4">
+        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 ${bgColor}`}>
             {icon}
         </div>
         <div>
-            <p className="text-sm font-medium text-secondary mb-1">{label}</p>
-            <h3 className="text-2xl font-bold font-heading text-primary-dark">{value}</h3>
-            <p className="text-xs font-medium text-primary mt-1 flex items-center gap-1">
+            <p className="text-[10px] font-bold text-text-secondary uppercase tracking-widest mb-1">{label}</p>
+            <h3 className="text-2xl font-black text-navy-900">{value}</h3>
+            <p className="text-xs font-bold text-text-muted mt-1 flex items-center gap-1">
                 <TrendingUp size={12} />
                 {trend}
             </p>
