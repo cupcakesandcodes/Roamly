@@ -15,7 +15,8 @@ export default function Login() {
     // Route user after returning from Google redirect (never uses a popup)
     useEffect(() => {
         if (authLoading || !currentUser || !userProfile) return;
-        if (sessionStorage.getItem('roamly_google_redirect') !== 'true') return;
+        if (sessionStorage.getItem('roamly_google_redirect_done') !== 'true') return;
+        sessionStorage.removeItem('roamly_google_redirect_done');
         sessionStorage.removeItem('roamly_google_redirect');
         if (!userProfile.onboardingComplete) {
             navigate('/onboarding/traveler');

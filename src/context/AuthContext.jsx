@@ -53,6 +53,8 @@ export function AuthProvider({ children }) {
                 if (result?.user) {
                     const role = sessionStorage.getItem('roamly_google_role') || 'traveler';
                     sessionStorage.removeItem('roamly_google_role');
+                    // Mark that we completed a Google redirect so pages can route accordingly
+                    sessionStorage.setItem('roamly_google_redirect_done', 'true');
                     const existing = await fetchProfile(result.user.uid);
                     if (!existing) {
                         await setDoc(doc(db, 'users', result.user.uid), {
@@ -65,6 +67,7 @@ export function AuthProvider({ children }) {
                             createdAt: serverTimestamp(),
                         });
                     }
+                    setCurrentUser(result.user);
                     const profile = await fetchProfile(result.user.uid);
                     setUserProfile(profile);
                 }
