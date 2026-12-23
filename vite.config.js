@@ -6,8 +6,11 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
+    // COOP must not be 'same-origin-allow-popups' for signInWithRedirect.
+    // Redirect auth relies on the browsing context being preserved across the
+    // Google → app redirect; this header breaks that.
     headers: {
-      'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+      'Cross-Origin-Opener-Policy': 'unsafe-none',
     },
   },
 })
