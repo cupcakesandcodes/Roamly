@@ -5,11 +5,8 @@ import {
     Paperclip, Smile, Search, MessageSquare, ShieldCheck, User
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { db } from '../firebase'
-import {
-    collection, query, onSnapshot, addDoc, serverTimestamp,
-    orderBy, doc, getDoc, setDoc
-} from 'firebase/firestore'
+import { supabase } from '../supabase'
+import { snakeToCamel } from '../utils/caseUtils'
 
 export default function DirectMessagePage() {
     const { chatId } = useParams()
@@ -38,36 +35,66 @@ export default function DirectMessagePage() {
         if (otherUid) {
             // Fetch other user's profile
             const fetchOtherUser = async () => {
-                const userDoc = await getDoc(doc(db, 'users', otherUid));
-                if (userDoc.exists()) {
-                    setOtherUser({ uid: otherUid, ...userDoc.data() });
+                const { data: userDoc, error: profileError } = await supabase
+                    .from('profiles')
+                    .select('*')
+                    .eq('id', otherUid)
+                    .single();
+                if (!profileError && userDoc) {
+                    setOtherUser({ uid: otherUid, ...snakeToCamel(userDoc) });
 
                     // Ensure chat metadata exists for listing on dashboard
-                    await setDoc(doc(db, 'chats', chatId), {
-                        participants: [currentUser.uid, otherUid],
-                        lastUpdatedAt: serverTimestamp(),
-                        type: 'direct'
-                    }, { merge: true });
+                    await supabase
+                        .from('chats')
+                        .upsert({
+                            id: chatId,
+                            participants: [currentUser.uid, otherUid],
+                            last_updated_at: new Date().toISOString(),
+                            type: 'direct'
+                        });
                 }
             };
             fetchOtherUser();
         }
 
-        // Listen for messages
-        const msgsQuery = query(
-            collection(db, `chats/${chatId}/messages`),
-            orderBy('createdAt', 'asc')
-        );
-        const unsubscribeMsgs = onSnapshot(msgsQuery, (snapshot) => {
-            const msgs = snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data(),
-                isMe: doc.data().senderId === currentUser.uid
-            }));
-            setMessages(msgs);
-        });
+        // Initial fetch for messages
+        const fetchMessages = async () => {
+            const { data, error } = await supabase
+                .from('messages')
+                .select('*')
+                .eq('chat_id', chatId)
+                .order('created_at', { ascending: true });
+            if (!error && data) {
+                const msgs = data.map(doc => ({
+                    id: doc.id,
+                    ...snakeToCamel(doc),
+                    isMe: doc.sender_id === currentUser.uid
+                }));
+                setMessages(msgs);
+            }
+        };
+        fetchMessages();
 
-        return () => unsubscribeMsgs();
+        // Real-time subscription for messages
+        const msgsChannel = supabase
+            .channel('dm-messages')
+            .on(
+                'postgres_changes',
+                { event: 'INSERT', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` },
+                (payload) => {
+                    const msg = {
+                        id: payload.new.id,
+                        ...snakeToCamel(payload.new),
+                        isMe: payload.new.sender_id === currentUser.uid
+                    };
+                    setMessages(prev => [...prev, msg]);
+                }
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(msgsChannel);
+        };
     }, [chatId, currentUser]);
 
     const handleSendMessage = async (e) => {
@@ -75,19 +102,23 @@ export default function DirectMessagePage() {
         if (!newMessage.trim() || !currentUser) return
 
         try {
-            await addDoc(collection(db, `chats/${chatId}/messages`), {
-                senderId: currentUser.uid,
-                senderName: userProfile?.displayName || currentUser.displayName || 'Me',
-                senderAvatar: userProfile?.profilePhoto || currentUser.photoURL || '',
+            await supabase.from('messages').insert({
+                sender_id: currentUser.uid,
+                sender_name: userProfile?.display_name || currentUser.display_name || 'Me',
+                sender_avatar: userProfile?.profile_photo || currentUser.user_metadata?.avatar_url || '',
                 text: newMessage,
-                createdAt: serverTimestamp()
+                created_at: new Date().toISOString(),
+                chat_id: chatId
             });
 
             // Update last message in chat metadata
-            await setDoc(doc(db, 'chats', chatId), {
-                lastMessage: newMessage,
-                lastUpdatedAt: serverTimestamp()
-            }, { merge: true });
+            await supabase
+                .from('chats')
+                .update({
+                    last_message: newMessage,
+                    last_updated_at: new Date().toISOString()
+                })
+                .eq('id', chatId);
 
             setNewMessage('')
         } catch (err) {
@@ -167,7 +198,7 @@ export default function DirectMessagePage() {
                                     </div>
                                     <div className="mt-1.5 flex items-center gap-2 px-1">
                                         <span className="text-[10px] text-gray-400 font-medium">
-                                            {msg.createdAt?.toDate ? msg.createdAt.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'}
+                                            {msg.createdAt ? new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'}
                                         </span>
                                         {msg.isMe && <Check size={12} className="text-emerald-500" />}
                                     </div>

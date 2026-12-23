@@ -8,8 +8,8 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
-import { db } from '../firebase';
-import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { supabase } from '../supabase';
+import { snakeToCamel } from '../utils/caseUtils';
 
 export default function AgencyProfile() {
     const navigate = useNavigate();
@@ -33,19 +33,24 @@ export default function AgencyProfile() {
             try {
                 setLoading(true);
                 // Fetch Profile
-                const userDoc = await getDoc(doc(db, 'users', profileId));
-                if (userDoc.exists()) {
-                    setProfileData(userDoc.data());
+                const { data: userDoc, error: profileError } = await supabase
+                    .from('profiles')
+                    .select('*')
+                    .eq('id', profileId)
+                    .single();
+                if (!profileError && userDoc) {
+                    setProfileData(snakeToCamel(userDoc));
                 }
 
                 // Fetch Active Trips
-                const tripsQuery = query(
-                    collection(db, 'trips'),
-                    where('agentId', '==', profileId)
-                );
-                const tripsSnap = await getDocs(tripsQuery);
-                const trips = tripsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                setActiveTrips(trips);
+                const { data: tripsSnap, error: tripsError } = await supabase
+                    .from('trips')
+                    .select('*')
+                    .eq('agent_id', profileId);
+                if (!tripsError && tripsSnap) {
+                    const trips = tripsSnap.map(doc => ({ id: doc.id, ...snakeToCamel(doc) }));
+                    setActiveTrips(trips);
+                }
 
                 setLoading(false);
             } catch (err) {

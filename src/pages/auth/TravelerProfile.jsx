@@ -7,15 +7,14 @@ import {
 } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import { useAuth } from '../../context/AuthContext';
+import { supabase } from '../../supabase';
+import { snakeToCamel } from '../../utils/caseUtils';
 
 const STYLE_LABELS = {
     backpacker: 'Backpacker', luxury: 'Luxury', slow: 'Slow Travel',
     adventure: 'Adventure', foodie: 'Foodie', party: 'Party',
     cultural: 'Cultural', wellness: 'Wellness'
 };
-
-import { db } from '../../firebase';
-import { doc, getDoc } from 'firebase/firestore';
 
 export default function TravelerProfile() {
     const navigate = useNavigate();
@@ -43,9 +42,13 @@ export default function TravelerProfile() {
             } else {
                 try {
                     setProfileLoading(true);
-                    const userDoc = await getDoc(doc(db, 'users', uid));
-                    if (userDoc.exists()) {
-                        const data = userDoc.data();
+                    const { data: userDoc, error: profileError } = await supabase
+                        .from('profiles')
+                        .select('*')
+                        .eq('id', uid)
+                        .single();
+                    if (!profileError && userDoc) {
+                        const data = snakeToCamel(userDoc);
                         if (data.role === 'agent') {
                             navigate(`/agency/${uid}`, { replace: true });
                             return;

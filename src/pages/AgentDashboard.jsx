@@ -13,8 +13,7 @@ import {
     Loader2
 } from 'lucide-react'
 import AgentNavbar from '../components/AgentNavbar'
-import { db } from '../firebase'
-import { collection, query, where, onSnapshot, doc, updateDoc, increment, getDoc } from 'firebase/firestore'
+import { supabase } from '../supabase'
 import { useAuth } from '../context/AuthContext'
 
 const AgentDashboard = () => {
@@ -33,51 +32,62 @@ const AgentDashboard = () => {
     useEffect(() => {
         if (!currentUser) return;
 
-        // 1. Fetch Agent's Trips
-        const qTrips = query(collection(db, 'trips'), where('agentId', '==', currentUser.uid));
+        // Initial fetch for trips
+        const fetchTrips = async () => {
+            const { data, error } = await supabase
+                .from('trips')
+                .select('*')
+                .eq('agentId', currentUser.uid);
+            if (!error && data) {
+                setTrips(data);
+                const totalTrips = data.length;
+                let activeTravellers = 0;
+                let totalRevenue = 0;
+                data.forEach(trip => {
+                    activeTravellers += (trip.spots_filled || 0);
+                    totalRevenue += ((trip.spots_filled || 0) * (trip.price || 0));
+                });
+                setStats(prev => ({ ...prev, totalTrips, activeTravellers, totalRevenue }));
+            }
+        };
 
-        const unsubscribeTrips = onSnapshot(qTrips, (snapshot) => {
-            const fetchedTrips = snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data()
-            }));
-            setTrips(fetchedTrips);
+        // Initial fetch for pending requests
+        const fetchRequests = async () => {
+            const { data, error } = await supabase
+                .from('bookings')
+                .select('*')
+                .eq('status', 'PENDING');
+            if (!error && data) {
+                setPendingRequests(data);
+                setLoading(false);
+            }
+        };
 
-            // Calculate base stats
-            const totalTrips = fetchedTrips.length;
-            let activeTravellers = 0;
-            let totalRevenue = 0;
+        fetchTrips();
+        fetchRequests();
 
-            // Aggregate stats based on spotsFilled and price
-            fetchedTrips.forEach(trip => {
-                activeTravellers += (trip.spotsFilled || 0);
-                totalRevenue += ((trip.spotsFilled || 0) * (trip.price || 0));
-            });
+        // Real-time subscriptions
+        const tripsChannel = supabase
+            .channel('agent-trips')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'trips', filter: `agentId=eq.${currentUser.uid}` },
+                () => fetchTrips()
+            )
+            .subscribe();
 
-            setStats(prev => ({
-                ...prev,
-                totalTrips,
-                activeTravellers,
-                totalRevenue
-            }));
-        });
-
-        // 2. Fetch Pending Requests
-        const qRequests = query(collection(db, 'bookings'), where('status', '==', 'PENDING'));
-
-        const unsubscribeRequests = onSnapshot(qRequests, (snapshot) => {
-            const fetchedRequests = snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data()
-            }));
-
-            setPendingRequests(fetchedRequests);
-            setLoading(false);
-        });
+        const requestsChannel = supabase
+            .channel('pending-bookings')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'bookings', filter: `status=eq.PENDING` },
+                () => fetchRequests()
+            )
+            .subscribe();
 
         return () => {
-            unsubscribeTrips();
-            unsubscribeRequests();
+            supabase.removeChannel(tripsChannel);
+            supabase.removeChannel(requestsChannel);
         };
     }, [currentUser]);
 
@@ -87,15 +97,25 @@ const AgentDashboard = () => {
             setProcessingRequest(requestId);
 
             // 1. Update the booking status
-            const bookingRef = doc(db, 'bookings', requestId);
-            await updateDoc(bookingRef, { status: newStatus });
+            const { error: bookingError } = await supabase
+                .from('bookings')
+                .update({ status: newStatus })
+                .eq('id', requestId);
+            if (bookingError) throw bookingError;
 
             // 2. If CONFIRMED, update the trip's spotsFilled
             if (newStatus === 'CONFIRMED') {
-                const tripRef = doc(db, 'trips', tripId);
-                await updateDoc(tripRef, {
-                    spotsFilled: increment(guests || 1)
-                });
+                const { data: tripData, error: tripError } = await supabase
+                    .from('trips')
+                    .select('spots_filled')
+                    .eq('id', tripId)
+                    .single();
+                if (!tripError && tripData) {
+                    await supabase
+                        .from('trips')
+                        .update({ spots_filled: (tripData.spots_filled || 0) + (guests || 1) })
+                        .eq('id', tripId);
+                }
             }
         } catch (error) {
             console.error(`Error updating request to ${newStatus}:`, error);
@@ -194,8 +214,8 @@ const AgentDashboard = () => {
                                                     </td>
                                                 </tr>
                                             ) : trips.map((trip) => {
-                                                const filled = trip.spotsFilled || 0;
-                                                const total = trip.totalSpots || 10;
+                                                const filled = trip.spots_filled || 0;
+                                                const total = trip.total_spots || 10;
                                                 const isFull = filled >= total;
                                                 const status = isFull ? 'Full' : (filled > 0 ? 'Enrolling' : 'Upcoming');
 

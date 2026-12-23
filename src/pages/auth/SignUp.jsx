@@ -38,11 +38,12 @@ export default function SignUp() {
             navigate(role === 'traveler' ? '/onboarding/traveler' : '/onboarding/agent');
         } catch (err) {
             console.error(err);
-            if (err.code === 'auth/email-already-in-use') {
+            const msg = err.message || '';
+            if (msg.includes('User already registered') || msg.includes('already registered')) {
                 setError('This email is already registered. Try signing in.');
-            } else if (err.code === 'auth/weak-password') {
+            } else if (msg.includes('Password should be at least') || msg.includes('weak-password')) {
                 setError('Password must be at least 6 characters.');
-            } else if (err.code === 'auth/invalid-email') {
+            } else if (msg.includes('email') && msg.includes('invalid')) {
                 setError('Please enter a valid email address.');
             } else {
                 setError(err.message || 'Something went wrong. Please try again.');

@@ -3,8 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Compass, MessageSquare, Bookmark, User, Search, Plus, CheckCircle, AlertCircle, Clock, MapPin, ChevronRight, LogOut, Check, ShieldCheck, ArrowRight } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { TRIPS } from '../data/trips'
-import { db } from '../firebase'
-import { collection, query, where, onSnapshot } from 'firebase/firestore'
+import { supabase } from '../supabase'
+import { snakeToCamel } from '../utils/caseUtils'
 
 /* ──────────────────── Mock Data ──────────────────── */
 const ACTIVITIES = [
@@ -60,37 +60,76 @@ export default function TravellerDashboard() {
     useEffect(() => {
         if (!currentUser) return;
 
-        const q = query(collection(db, 'bookings'), where('userId', '==', currentUser.uid));
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const bookings = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-            setUserBookings(bookings);
-            setLoading(false);
-        });
+        const fetchBookings = async () => {
+            const { data, error } = await supabase
+                .from('bookings')
+                .select('*')
+                .eq('user_id', currentUser.uid);
+            if (!error && data) {
+                const bookings = data.map(doc => ({ id: doc.id, ...snakeToCamel(doc) }));
+                setUserBookings(bookings);
+                setLoading(false);
+            }
+        };
 
-        return () => unsubscribe();
+        fetchBookings();
+
+        const channel = supabase
+            .channel('user-bookings')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'bookings', filter: `user_id=eq.${currentUser.uid}` },
+                () => fetchBookings()
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
     }, [currentUser]);
 
     useEffect(() => {
         if (!currentUser) return;
 
-        const q = query(collection(db, 'chats'), where('participants', 'array-contains', currentUser.uid));
-        const unsubscribe = onSnapshot(q, async (snapshot) => {
-            const chats = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        const fetchChats = async () => {
+            const { data, error } = await supabase
+                .from('chats')
+                .select('*')
+                .contains('participants', [currentUser.uid]);
+            if (!error && data) {
+                const chats = data.map(doc => ({ id: doc.id, ...snakeToCamel(doc) }));
 
-            // For each direct chat, we need to fetch the other participant's profile
-            const enrichedChats = await Promise.all(chats.map(async (chat) => {
-                const otherUid = chat.participants.find(uid => uid !== currentUser.uid);
-                const userDoc = await getDoc(doc(db, 'users', otherUid));
-                return {
-                    ...chat,
-                    otherUser: userDoc.exists() ? { uid: otherUid, ...userDoc.data() } : { uid: otherUid, displayName: 'User' }
-                };
-            }));
+                const enrichedChats = await Promise.all(chats.map(async (chat) => {
+                    const otherUid = chat.participants.find(uid => uid !== currentUser.uid);
+                    const { data: userDoc, error: profileError } = await supabase
+                        .from('profiles')
+                        .select('*')
+                        .eq('id', otherUid)
+                        .single();
+                    return {
+                        ...chat,
+                        otherUser: !profileError && userDoc ? { uid: otherUid, ...snakeToCamel(userDoc) } : { uid: otherUid, displayName: 'User' }
+                    };
+                }));
 
-            setDirectChats(enrichedChats);
-        });
+                setDirectChats(enrichedChats);
+            }
+        };
 
-        return () => unsubscribe();
+        fetchChats();
+
+        const chatsChannel = supabase
+            .channel('user-chats')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'chats', filter: `participants=cs.{${currentUser.uid}}` },
+                () => fetchChats()
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(chatsChannel);
+        };
     }, [currentUser]);
 
     const activeTrips = userBookings.map(booking => {

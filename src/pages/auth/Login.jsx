@@ -35,9 +35,12 @@ export default function Login() {
             navigate('/discover');
         } catch (err) {
             console.error(err);
-            if (err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
+            const msg = err.message || '';
+            if (msg.includes('Invalid login') || msg.includes('credentials')) {
                 setError('Invalid email or password.');
-            } else if (err.code === 'auth/too-many-requests') {
+            } else if (msg.includes('Email not confirmed')) {
+                setError('Please confirm your email before signing in.');
+            } else if (msg.includes('Too many requests') || msg.includes('rate limit')) {
                 setError('Too many attempts. Please try again later.');
             } else {
                 setError(err.message || 'Something went wrong.');

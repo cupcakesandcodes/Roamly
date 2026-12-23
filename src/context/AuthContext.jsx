@@ -1,21 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { auth, db, storage } from '../firebase';
-import {
-    createUserWithEmailAndPassword,
-    signInWithEmailAndPassword,
-    signInWithRedirect,
-    signOut,
-    onAuthStateChanged,
-    getRedirectResult,
-    updateProfile,
-} from 'firebase/auth';
-import { googleProvider } from '../firebase';
-import {
-    doc, getDoc, setDoc, updateDoc, serverTimestamp
-} from 'firebase/firestore';
-import {
-    ref, uploadBytes, getDownloadURL
-} from 'firebase/storage';
+import { supabase } from '../supabase';
+import { snakeToCamel, camelToSnake } from '../utils/caseUtils';
 
 const AuthContext = createContext(null);
 
@@ -32,88 +17,80 @@ export function AuthProvider({ children }) {
 
     // Listen to auth state
     useEffect(() => {
-        const unsub = onAuthStateChanged(auth, async (user) => {
-            setCurrentUser(user);
-            if (user) {
-                const profile = await fetchProfile(user.uid);
+        const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+            setCurrentUser(session?.user ?? null);
+            if (session?.user) {
+                const profile = await fetchProfile(session.user.id);
                 setUserProfile(profile);
+
+                // If no profile exists (new Google user), create one
+                if (!profile && event === 'SIGNED_IN') {
+                    const role = sessionStorage.getItem('roamly_google_role') || 'traveler';
+                    sessionStorage.removeItem('roamly_google_role');
+                    await createProfile(session.user.id, {
+                        display_name: session.user.user_metadata?.full_name || session.user.email || '',
+                        email: session.user.email || '',
+                        role,
+                        profile_photo: session.user.user_metadata?.avatar_url || '',
+                        onboarding_complete: false,
+                    });
+                    const newProfile = await fetchProfile(session.user.id);
+                    setUserProfile(newProfile);
+                }
             } else {
                 setUserProfile(null);
             }
             setLoading(false);
         });
-        return unsub;
-    }, []);
-
-    // Handle Google redirect sign-in result (returning from Google)
-    useEffect(() => {
-        async function handleRedirectResult() {
-            try {
-                const result = await getRedirectResult(auth);
-                if (result?.user) {
-                    const role = sessionStorage.getItem('roamly_google_role') || 'traveler';
-                    sessionStorage.removeItem('roamly_google_role');
-                    // Mark that we completed a Google redirect so pages can route accordingly
-                    sessionStorage.setItem('roamly_google_redirect_done', 'true');
-                    const existing = await fetchProfile(result.user.uid);
-                    if (!existing) {
-                        await setDoc(doc(db, 'users', result.user.uid), {
-                            uid: result.user.uid,
-                            displayName: result.user.displayName || '',
-                            email: result.user.email || '',
-                            role,
-                            profilePhoto: result.user.photoURL || '',
-                            onboardingComplete: false,
-                            createdAt: serverTimestamp(),
-                        });
-                    }
-                    setCurrentUser(result.user);
-                    const profile = await fetchProfile(result.user.uid);
-                    setUserProfile(profile);
-                }
-            } catch (err) {
-                console.error('Redirect result error:', err);
-            }
-        }
-        handleRedirectResult();
+        return () => subscription.unsubscribe();
     }, []);
 
     // ── Auth Methods ──
 
     async function signUpWithEmail(name, email, password, role) {
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
-        await updateProfile(cred.user, { displayName: name });
-        // Create initial profile doc
-        await setDoc(doc(db, 'users', cred.user.uid), {
-            uid: cred.user.uid,
-            displayName: name,
-            email: email,
-            role: role, // 'traveler' or 'agent'
-            profilePhoto: '',
-            onboardingComplete: false,
-            createdAt: serverTimestamp(),
+        const { data, error } = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+                data: { display_name: name }
+            }
         });
-        const profile = await fetchProfile(cred.user.uid);
+        if (error) throw error;
+
+        const user = data.user;
+        await createProfile(user.id, {
+            display_name: name,
+            email,
+            role,
+            profile_photo: '',
+            onboarding_complete: false,
+        });
+        const profile = await fetchProfile(user.id);
         setUserProfile(profile);
-        return cred.user;
+        return user;
     }
 
     async function signInWithEmail(email, password) {
-        const cred = await signInWithEmailAndPassword(auth, email, password);
-        const profile = await fetchProfile(cred.user.uid);
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        const profile = await fetchProfile(data.user.id);
         setUserProfile(profile);
-        return cred.user;
+        return data.user;
     }
 
     async function signInWithGoogle(role) {
-        // Remember role + redirect flag so we can route after Google sends the user back
         sessionStorage.setItem('roamly_google_role', role || 'traveler');
-        sessionStorage.setItem('roamly_google_redirect', 'true');
-        await signInWithRedirect(auth, googleProvider);
+        const { error } = await supabase.auth.signInWithOAuth({
+            provider: 'google',
+            options: {
+                redirectTo: `${window.location.origin}/login`
+            }
+        });
+        if (error) throw error;
     }
 
     async function logout() {
-        await signOut(auth);
+        await supabase.auth.signOut();
         setCurrentUser(null);
         setUserProfile(null);
     }
@@ -121,41 +98,70 @@ export function AuthProvider({ children }) {
     // ── Profile Methods ──
 
     async function fetchProfile(uid) {
-        const snap = await getDoc(doc(db, 'users', uid));
-        return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+        const { data, error } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', uid)
+            .single();
+        if (error) return null;
+        return snakeToCamel(data);
+    }
+
+    async function createProfile(uid, profileData) {
+        const { error } = await supabase
+            .from('profiles')
+            .upsert({ id: uid, ...camelToSnake(profileData), created_at: new Date().toISOString() });
+        if (error) throw error;
     }
 
     async function updateUserProfile(data) {
         if (!currentUser) throw new Error('Not authenticated');
-        await updateDoc(doc(db, 'users', currentUser.uid), {
-            ...data,
-            updatedAt: serverTimestamp(),
-        });
-        const profile = await fetchProfile(currentUser.uid);
+        const { error } = await supabase
+            .from('profiles')
+            .update({ ...camelToSnake(data), updated_at: new Date().toISOString() })
+            .eq('id', currentUser.id);
+        if (error) throw error;
+        const profile = await fetchProfile(currentUser.id);
         setUserProfile(profile);
         return profile;
     }
 
     async function uploadProfilePhoto(file) {
         if (!currentUser) throw new Error('Not authenticated');
-        const storageRef = ref(storage, `profilePhotos/${currentUser.uid}/${file.name}`);
-        const snap = await uploadBytes(storageRef, file);
-        const url = await getDownloadURL(snap.ref);
-        await updateDoc(doc(db, 'users', currentUser.uid), { profilePhoto: url });
-        await updateProfile(currentUser, { photoURL: url });
-        const profile = await fetchProfile(currentUser.uid);
+        const fileName = `${currentUser.id}/${file.name}`;
+        const { error: uploadError } = await supabase
+            .storage
+            .from('profile-photos')
+            .upload(fileName, file, { upsert: true });
+        if (uploadError) throw uploadError;
+
+        const { data: urlData } = supabase
+            .storage
+            .from('profile-photos')
+            .getPublicUrl(fileName);
+        const url = urlData.publicUrl;
+
+        await supabase
+            .from('profiles')
+            .update({ profile_photo: url })
+            .eq('id', currentUser.id);
+
+        await supabase.auth.updateUser({
+            data: { avatar_url: url }
+        });
+
+        const profile = await fetchProfile(currentUser.id);
         setUserProfile(profile);
         return url;
     }
 
     async function completeOnboarding(profileData) {
         if (!currentUser) throw new Error('Not authenticated');
-        await updateDoc(doc(db, 'users', currentUser.uid), {
-            ...profileData,
-            onboardingComplete: true,
-            updatedAt: serverTimestamp(),
-        });
-        const profile = await fetchProfile(currentUser.uid);
+        await supabase
+            .from('profiles')
+            .update({ ...profileData, onboarding_complete: true, updated_at: new Date().toISOString() })
+            .eq('id', currentUser.id);
+        const profile = await fetchProfile(currentUser.id);
         setUserProfile(profile);
         return profile;
     }

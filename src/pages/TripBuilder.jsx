@@ -10,8 +10,7 @@ import {
 import AgentNavbar from '../components/AgentNavbar';
 import { generateItinerary, updateItinerary } from '../services/AIService';
 import { useReactToPrint } from 'react-to-print';
-import { db } from '../firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { supabase } from '../supabase';
 import { useAuth } from '../context/AuthContext';
 
 export default function TripBuilder() {
@@ -73,23 +72,24 @@ export default function TripBuilder() {
             const newTripData = {
                 title: itinerary.tripName || `${metadata.destination} Package`,
                 destination: metadata.destination,
-                agentId: currentUser.uid,
-                agentName: currentUser.displayName || 'Roamly Agent',
+                agent_id: currentUser.uid,
+                agent_name: currentUser.display_name || 'Roamly Agent',
                 duration: `${metadata.numDays} Days`,
-                numDays: metadata.numDays,
-                totalSpots: metadata.numTravelers || 10,
-                spotsFilled: 0,
+                num_days: metadata.numDays,
+                total_spots: metadata.numTravelers || 10,
+                spots_filled: 0,
                 price: avgCostNum,
-                priceLabel: "per person",
+                price_label: "per person",
                 description: `A curated ${metadata.budget} experience in ${metadata.destination}.`,
                 tags: [metadata.budget, 'Guided', 'Curated'],
                 image: "https://images.unsplash.com/photo-1499856871958-5b9627545d1a?auto=format&fit=crop&q=80", // Default image, ideally we fetch one based on destination
                 features: ["Expert Guide", "Curated Itinerary", "Accommodation"],
                 itinerary: itinerary.days, // Include full AI itinerary days
-                createdAt: serverTimestamp(),
+                created_at: new Date().toISOString(),
             };
 
-            const docRef = await addDoc(collection(db, 'trips'), newTripData);
+            const { error } = await supabase.from('trips').insert(newTripData);
+            if (error) throw error;
             setMessages(prev => [...prev, { role: 'assistant', text: `Success! Trip published. Navigating to Dashboard...` }]);
 
             setTimeout(() => {

@@ -7,8 +7,8 @@ import {
     ShieldCheck, Quote, Star
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
-import { db } from '../firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { supabase } from '../supabase';
+import { snakeToCamel } from '../utils/caseUtils';
 
 export default function LegacyTripDetails() {
     const navigate = useNavigate();
@@ -21,9 +21,13 @@ export default function LegacyTripDetails() {
         const fetchData = async () => {
             try {
                 setLoading(true);
-                const userDoc = await getDoc(doc(db, 'users', uid));
-                if (userDoc.exists()) {
-                    const data = userDoc.data();
+                const { data: userDoc, error } = await supabase
+                    .from('profiles')
+                    .select('*')
+                    .eq('id', uid)
+                    .single();
+                if (!error && userDoc) {
+                    const data = snakeToCamel(userDoc);
                     setProfileData(data);
 
                     if (data.portfolioItems) {

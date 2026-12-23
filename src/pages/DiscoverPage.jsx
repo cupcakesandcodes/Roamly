@@ -9,8 +9,8 @@ import StarRating from '../components/StarRating'
 import VerifiedBadge from '../components/VerifiedBadge'
 import { useAuth } from '../context/AuthContext'
 import { TRIPS } from '../data/trips'
-import { db } from '../firebase'
-import { collection, onSnapshot, query, orderBy } from 'firebase/firestore'
+import { supabase } from '../supabase'
+import { snakeToCamel } from '../utils/caseUtils'
 
 /* ──────────────────── Constants ──────────────────── */
 const TRIP_TYPES = ['Adventure', 'Cultural', 'Luxury', 'Relaxation']
@@ -34,15 +34,31 @@ export default function DiscoverPage() {
     const [firebaseTrips, setFirebaseTrips] = useState([])
 
     useEffect(() => {
-        const q = query(collection(db, 'trips'), orderBy('createdAt', 'desc'))
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const fetched = snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data()
-            }))
-            setFirebaseTrips(fetched)
-        })
-        return () => unsubscribe()
+        const fetchTrips = async () => {
+            const { data, error } = await supabase
+                .from('trips')
+                .select('*')
+                .order('created_at', { ascending: false });
+            if (!error && data) {
+                const fetched = data.map(doc => ({ id: doc.id, ...snakeToCamel(doc) }));
+                setFirebaseTrips(fetched)
+            }
+        };
+
+        fetchTrips();
+
+        const channel = supabase
+            .channel('discover-trips')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'trips' },
+                () => fetchTrips()
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
     }, [])
 
     const toggleSave = (id) => {

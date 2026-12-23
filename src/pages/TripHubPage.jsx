@@ -7,8 +7,8 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { getTripById } from '../data/trips'
-import { db } from '../firebase'
-import { collection, query, where, onSnapshot, addDoc, serverTimestamp, orderBy } from 'firebase/firestore'
+import { supabase } from '../supabase'
+import { snakeToCamel } from '../utils/caseUtils'
 import VerifiedBadge from '../components/VerifiedBadge'
 
 /* ──────────────────── Mock Chat Data ──────────────────── */
@@ -38,40 +38,74 @@ export default function TripHubPage() {
     useEffect(() => {
         if (!id) return;
 
-        // Listen for messages
-        const msgsQuery = query(
-            collection(db, `groups/${id}/messages`),
-            orderBy('createdAt', 'asc')
-        );
-        const unsubscribeMsgs = onSnapshot(msgsQuery, (snapshot) => {
-            const msgs = snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data(),
-                isMe: doc.data().senderId === currentUser?.uid
-            }));
-            setMessages(msgs);
-        });
+        // Initial fetch for messages
+        const fetchMessages = async () => {
+            const { data, error } = await supabase
+                .from('messages')
+                .select('*')
+                .eq('group_id', id)
+                .order('created_at', { ascending: true });
+            if (!error && data) {
+                const msgs = data.map(doc => ({
+                    id: doc.id,
+                    ...snakeToCamel(doc),
+                    isMe: doc.sender_id === currentUser?.uid
+                }));
+                setMessages(msgs);
+            }
+        };
 
-        // Listen for participants
-        const participantsQuery = query(
-            collection(db, 'bookings'),
-            where('tripId', '==', parseInt(id)),
-            where('status', '==', 'CONFIRMED')
-        );
-        const unsubscribeParticipants = onSnapshot(participantsQuery, (snapshot) => {
-            const parts = snapshot.docs.map(doc => ({
-                id: doc.id,
-                uid: doc.data().userId,
-                name: doc.data().userName,
-                avatar: doc.data().userPhoto
-            }));
-            setParticipants(parts);
-        });
+        // Initial fetch for participants
+        const fetchParticipants = async () => {
+            const { data, error } = await supabase
+                .from('bookings')
+                .select('*')
+                .eq('trip_id', parseInt(id))
+                .eq('status', 'CONFIRMED');
+            if (!error && data) {
+                const parts = data.map(doc => ({
+                    id: doc.id,
+                    uid: doc.user_id,
+                    name: doc.user_name,
+                    avatar: doc.user_photo
+                }));
+                setParticipants(parts);
+            }
+        };
+
+        fetchMessages();
+        fetchParticipants();
+
+        // Real-time subscriptions
+        const msgsChannel = supabase
+            .channel('trip-messages')
+            .on(
+                'postgres_changes',
+                { event: 'INSERT', schema: 'public', table: 'messages', filter: `group_id=eq.${id}` },
+                (payload) => {
+                    const msg = {
+                        id: payload.new.id,
+                        ...snakeToCamel(payload.new),
+                        isMe: payload.new.sender_id === currentUser?.uid
+                    };
+                    setMessages(prev => [...prev, msg]);
+                }
+            )
+            .subscribe();
+
+        const participantsChannel = supabase
+            .channel('trip-participants')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'bookings', filter: `trip_id=eq.${parseInt(id)}` },
+                () => fetchParticipants()
+            )
+            .subscribe();
 
         return () => {
-            unsubscribeMsgs();
-            unsubscribeParticipants();
-        }
+            supabase.removeChannel(msgsChannel);
+            supabase.removeChannel(participantsChannel);
+        };
     }, [id, currentUser]);
 
     const handleSendMessage = async (e) => {
@@ -79,13 +113,14 @@ export default function TripHubPage() {
         if (!newMessage.trim() || !currentUser) return
 
         try {
-            await addDoc(collection(db, `groups/${id}/messages`), {
-                senderId: currentUser.uid,
-                senderName: userProfile?.displayName || currentUser.displayName || 'Me',
-                senderAvatar: userProfile?.profilePhoto || currentUser.photoURL || '',
+            await supabase.from('messages').insert({
+                sender_id: currentUser.uid,
+                sender_name: userProfile?.display_name || currentUser.display_name || 'Me',
+                sender_avatar: userProfile?.profile_photo || currentUser.user_metadata?.avatar_url || '',
                 text: newMessage,
-                createdAt: serverTimestamp(),
-                role: userProfile?.role || 'TRAVELLER'
+                created_at: new Date().toISOString(),
+                role: userProfile?.role || 'TRAVELLER',
+                group_id: id
             });
             setNewMessage('')
         } catch (err) {
@@ -178,7 +213,7 @@ export default function TripHubPage() {
                                     </div>
                                     <div className="mt-1.5 flex items-center gap-2 px-1">
                                         <span className="text-[10px] text-gray-400 font-medium">
-                                            {msg.createdAt?.toDate ? msg.createdAt.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'}
+                                            {msg.createdAt ? new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'}
                                         </span>
                                         {msg.isMe && <Check size={12} className="text-emerald-500" />}
                                     </div>

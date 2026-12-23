@@ -7,8 +7,8 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { getTripById } from '../data/trips'
-import { db } from '../firebase'
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
+import { supabase } from '../supabase'
+import { snakeToCamel } from '../utils/caseUtils'
 import VerifiedBadge from '../components/VerifiedBadge'
 import StarRating from '../components/StarRating'
 import Footer from '../components/Footer'
@@ -154,15 +154,15 @@ export default function TripDetailsPage() {
                                                         navigate('/login');
                                                         return;
                                                     }
-                                                    await addDoc(collection(db, 'bookings'), {
-                                                        tripId: trip.id,
-                                                        userId: currentUser.uid,
-                                                        userName: userProfile?.displayName || currentUser.displayName || 'Guest',
-                                                        userPhoto: userProfile?.profilePhoto || currentUser.photoURL || '',
+                                                    await supabase.from('bookings').insert({
+                                                        trip_id: trip.id,
+                                                        user_id: currentUser.uid,
+                                                        user_name: userProfile?.display_name || currentUser.display_name || 'Guest',
+                                                        user_photo: userProfile?.profile_photo || currentUser.user_metadata?.avatar_url || '',
                                                         message: bookingMessage,
                                                         guests: guests,
                                                         status: 'PENDING',
-                                                        createdAt: serverTimestamp()
+                                                        created_at: new Date().toISOString()
                                                     });
                                                     setBookingStep(3);
                                                 } catch (err) {
