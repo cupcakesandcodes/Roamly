@@ -3,9 +3,10 @@ import { auth, db, storage } from '../firebase';
 import {
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
-    signInWithPopup,
+    signInWithRedirect,
     signOut,
     onAuthStateChanged,
+    getRedirectResult,
     updateProfile,
 } from 'firebase/auth';
 import { googleProvider } from '../firebase';
@@ -44,6 +45,36 @@ export function AuthProvider({ children }) {
         return unsub;
     }, []);
 
+    // Handle Google redirect sign-in result (returning from Google)
+    useEffect(() => {
+        async function handleRedirectResult() {
+            try {
+                const result = await getRedirectResult(auth);
+                if (result?.user) {
+                    const role = sessionStorage.getItem('roamly_google_role') || 'traveler';
+                    sessionStorage.removeItem('roamly_google_role');
+                    const existing = await fetchProfile(result.user.uid);
+                    if (!existing) {
+                        await setDoc(doc(db, 'users', result.user.uid), {
+                            uid: result.user.uid,
+                            displayName: result.user.displayName || '',
+                            email: result.user.email || '',
+                            role,
+                            profilePhoto: result.user.photoURL || '',
+                            onboardingComplete: false,
+                            createdAt: serverTimestamp(),
+                        });
+                    }
+                    const profile = await fetchProfile(result.user.uid);
+                    setUserProfile(profile);
+                }
+            } catch (err) {
+                console.error('Redirect result error:', err);
+            }
+        }
+        handleRedirectResult();
+    }, []);
+
     // ── Auth Methods ──
 
     async function signUpWithEmail(name, email, password, role) {
@@ -72,23 +103,10 @@ export function AuthProvider({ children }) {
     }
 
     async function signInWithGoogle(role) {
-        const cred = await signInWithPopup(auth, googleProvider);
-        // Check if profile exists, create if not
-        const existing = await fetchProfile(cred.user.uid);
-        if (!existing) {
-            await setDoc(doc(db, 'users', cred.user.uid), {
-                uid: cred.user.uid,
-                displayName: cred.user.displayName || '',
-                email: cred.user.email || '',
-                role: role || 'traveler',
-                profilePhoto: cred.user.photoURL || '',
-                onboardingComplete: false,
-                createdAt: serverTimestamp(),
-            });
-        }
-        const profile = await fetchProfile(cred.user.uid);
-        setUserProfile(profile);
-        return { user: cred.user, isNew: !existing };
+        // Remember role + redirect flag so we can route after Google sends the user back
+        sessionStorage.setItem('roamly_google_role', role || 'traveler');
+        sessionStorage.setItem('roamly_google_redirect', 'true');
+        await signInWithRedirect(auth, googleProvider);
     }
 
     async function logout() {

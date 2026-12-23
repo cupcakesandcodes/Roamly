@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Mail, Lock, User, Eye, EyeOff, Briefcase, MapPin, ArrowRight, Loader2, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export default function SignUp() {
     const navigate = useNavigate();
-    const { signUpWithEmail, signInWithGoogle } = useAuth();
+    const { signUpWithEmail, signInWithGoogle, currentUser, userProfile, loading: authLoading } = useAuth();
 
     const [showPassword, setShowPassword] = useState(false);
     const [agreed, setAgreed] = useState(false);
@@ -14,6 +14,18 @@ export default function SignUp() {
     const [form, setForm] = useState({ name: '', email: '', password: '' });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+
+    // Route user after returning from Google redirect (never uses a popup)
+    useEffect(() => {
+        if (authLoading || !currentUser || !userProfile) return;
+        if (sessionStorage.getItem('roamly_google_redirect') !== 'true') return;
+        sessionStorage.removeItem('roamly_google_redirect');
+        if (!userProfile.onboardingComplete) {
+            navigate(role === 'traveler' ? '/onboarding/traveler' : '/onboarding/agent');
+        } else {
+            navigate(role === 'traveler' ? '/discover' : '/agent/dashboard');
+        }
+    }, [currentUser, userProfile, authLoading, navigate, role]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -44,19 +56,10 @@ export default function SignUp() {
         setError('');
         setLoading(true);
         try {
-            const { isNew } = await signInWithGoogle(role);
-            if (isNew) {
-                navigate(role === 'traveler' ? '/onboarding/traveler' : '/onboarding/agent');
-            } else {
-                navigate(role === 'traveler' ? '/discover' : '/agent/dashboard');
-            }
+            await signInWithGoogle(role); // triggers redirect to Google
         } catch (err) {
             console.error(err);
-            if (err.code === 'auth/popup-closed-by-user') {
-                setError('Sign-in popup was closed.');
-            } else {
-                setError(err.message || 'Google sign-in failed.');
-            }
+            setError(err.message || 'Google sign-in failed.');
         } finally {
             setLoading(false);
         }

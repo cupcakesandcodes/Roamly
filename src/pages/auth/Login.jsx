@@ -1,16 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export default function Login() {
     const navigate = useNavigate();
-    const { signInWithEmail, signInWithGoogle } = useAuth();
+    const { signInWithEmail, signInWithGoogle, currentUser, userProfile, loading: authLoading } = useAuth();
 
     const [showPassword, setShowPassword] = useState(false);
     const [form, setForm] = useState({ email: '', password: '' });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+
+    // Route user after returning from Google redirect (never uses a popup)
+    useEffect(() => {
+        if (authLoading || !currentUser || !userProfile) return;
+        if (sessionStorage.getItem('roamly_google_redirect') !== 'true') return;
+        sessionStorage.removeItem('roamly_google_redirect');
+        if (!userProfile.onboardingComplete) {
+            navigate('/onboarding/traveler');
+        } else {
+            navigate('/discover');
+        }
+    }, [currentUser, userProfile, authLoading, navigate]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -38,17 +50,10 @@ export default function Login() {
         setError('');
         setLoading(true);
         try {
-            const { isNew } = await signInWithGoogle();
-            if (isNew) {
-                navigate('/onboarding/traveler');
-            } else {
-                navigate('/discover');
-            }
+            await signInWithGoogle(); // triggers redirect to Google
         } catch (err) {
             console.error(err);
-            if (err.code !== 'auth/popup-closed-by-user') {
-                setError(err.message || 'Google sign-in failed.');
-            }
+            setError(err.message || 'Google sign-in failed.');
         } finally {
             setLoading(false);
         }
