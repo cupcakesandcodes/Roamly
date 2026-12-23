@@ -47,6 +47,8 @@ export default function TravellerDashboard() {
     const [userBookings, setUserBookings] = useState([])
     const [directChats, setDirectChats] = useState([])
     const [loading, setLoading] = useState(true)
+    const [bookingsLoading, setBookingsLoading] = useState(true)
+    const [chatsLoading, setChatsLoading] = useState(true)
 
     const handleLogout = async () => {
         try {
@@ -61,6 +63,7 @@ export default function TravellerDashboard() {
         if (!currentUser) return;
 
         const fetchBookings = async () => {
+            setBookingsLoading(true)
             const { data, error } = await supabase
                 .from('bookings')
                 .select('*')
@@ -68,8 +71,8 @@ export default function TravellerDashboard() {
             if (!error && data) {
                 const bookings = data.map(doc => ({ id: doc.id, ...snakeToCamel(doc) }));
                 setUserBookings(bookings);
-                setLoading(false);
             }
+            setBookingsLoading(false);
         };
 
         fetchBookings();
@@ -92,6 +95,7 @@ export default function TravellerDashboard() {
         if (!currentUser) return;
 
         const fetchChats = async () => {
+            setChatsLoading(true)
             const { data, error } = await supabase
                 .from('chats')
                 .select('*')
@@ -114,6 +118,7 @@ export default function TravellerDashboard() {
 
                 setDirectChats(enrichedChats);
             }
+            setChatsLoading(false);
         };
 
         fetchChats();
@@ -242,128 +247,182 @@ export default function TravellerDashboard() {
 
                     {view === 'My Trips' ? (
                         <>
-                            {/* Tabs */}
-                            <div className="flex gap-8 border-b border-gray-200 mb-8">
-                                {['Upcoming', 'Pending', 'Past'].map(tab => {
-                                    const isActive = activeTab === tab
-                                    const count = activeTrips.filter(t => t.status === (tab === 'Upcoming' ? 'CONFIRMED' : tab.toUpperCase())).length
-                                    return (
-                                        <button
-                                            key={tab}
-                                            onClick={() => setActiveTab(tab)}
-                                            className={`pb-3 text-sm font-bold transition-all relative cursor-pointer border-none bg-transparent ${isActive ? 'text-navy-900' : 'text-gray-400 hover:text-gray-600'}`}
-                                        >
-                                            {tab} ({count})
-                                            {isActive && (
-                                                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-navy-900" />
-                                            )}
-                                        </button>
-                                    )
-                                })}
-                            </div>
-
-                            {/* Trip Cards */}
-                            <div className="space-y-6">
-                                {filteredTrips.length === 0 ? (
-                                    <div className="py-20 text-center bg-white rounded-3xl border border-dashed border-gray-200">
-                                        <Compass size={40} className="mx-auto text-gray-200 mb-4" />
-                                        <p className="text-gray-400 font-medium">No {activeTab.toLowerCase()} trips found.</p>
-                                        <Link to="/discover" className="text-navy-900 font-bold text-sm mt-2 inline-block hover:underline">Browse new adventures</Link>
-                                    </div>
-                                ) : filteredTrips.map(trip => (
-                                    <div key={trip.id} className="group bg-white rounded-2xl border border-gray-100 p-3 flex gap-6 hover:shadow-md transition duration-300">
-                                        <div className="w-64 h-40 flex-shrink-0 relative rounded-xl overflow-hidden">
-                                            <img src={trip.image} alt={trip.title} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
-                                        </div>
-                                        <div className="flex-1 py-2 pr-4 flex flex-col">
-                                            <div className="flex items-start justify-between mb-3">
-                                                <div className={`px-2.5 py-1 text-[10px] uppercase tracking-wider font-bold rounded-md w-fit ${trip.status === 'CONFIRMED' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
-                                                    {trip.status === 'CONFIRMED' ? 'UPCOMING' : trip.status}
+                            {bookingsLoading ? (
+                                <div className="space-y-6">
+                                    {Array.from({ length: 3 }).map((_, i) => (
+                                        <div key={i} className="group bg-white rounded-2xl border border-gray-100 p-3 flex gap-6 animate-pulse">
+                                            <div className="w-64 h-40 flex-shrink-0 relative rounded-xl overflow-hidden">
+                                                <div className="h-full bg-gray-200" />
+                                            </div>
+                                            <div className="flex-1 py-2 pr-4 flex flex-col">
+                                                <div className="h-3 bg-gray-200 rounded w-1/2 mb-3" />
+                                                <div className="h-4 bg-gray-200 rounded w-3/4 mb-2" />
+                                                <div className="h-3 bg-gray-200 rounded w-1/3 mb-4" />
+                                                <div className="flex items-center justify-between mt-4">
+                                                    <div className="flex items-center gap-4 text-sm text-gray-500">
+                                                        <div className="h-4 bg-gray-200 rounded w-1/3" />
+                                                        <div className="w-1 h-1 rounded-full bg-gray-300" />
+                                                        <div className="h-4 bg-gray-200 rounded w-1/3" />
+                                                    </div>
+                                                    <div className="h-8 w-32 rounded-full bg-gray-200" />
                                                 </div>
                                             </div>
-                                            <h3 className="text-xl font-bold text-navy-900 mb-2">{trip.title}</h3>
-                                            <div className="flex items-center gap-4 text-sm text-gray-500 mb-auto">
-                                                <div className="flex items-center gap-1.5"><Clock size={14} /> {trip.dates}</div>
-                                                <div className="w-1 h-1 rounded-full bg-gray-300" />
-                                                <div className="flex items-center gap-1.5"><MapPin size={14} /> {trip.destination}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <>
+                                    {/* Tabs */}
+                                    <div className="flex gap-8 border-b border-gray-200 mb-8">
+                                        {['Upcoming', 'Pending', 'Past'].map(tab => {
+                                            const isActive = activeTab === tab
+                                            const count = activeTrips.filter(t => t.status === (tab === 'Upcoming' ? 'CONFIRMED' : tab.toUpperCase())).length
+                                            return (
+                                                <button
+                                                    key={tab}
+                                                    onClick={() => setActiveTab(tab)}
+                                                    className={`pb-3 text-sm font-bold transition-all relative cursor-pointer border-none bg-transparent ${isActive ? 'text-navy-900' : 'text-gray-400 hover:text-gray-600'}`}
+                                                >
+                                                    {tab} ({count})
+                                                    {isActive && (
+                                                        <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-navy-900" />
+                                                    )}
+                                                </button>
+                                            )
+                                        })}
+                                    </div>
+
+                                    {/* Trip Cards */}
+                                    <div className="space-y-6">
+                                        {filteredTrips.length === 0 ? (
+                                            <div className="py-20 text-center bg-white rounded-3xl border border-dashed border-gray-200">
+                                                <Compass size={40} className="mx-auto text-gray-200 mb-4" />
+                                                <p className="text-gray-400 font-medium">No {activeTab.toLowerCase()} trips found.</p>
+                                                <Link to="/discover" className="text-navy-900 font-bold text-sm mt-2 inline-block hover:underline">Browse new adventures</Link>
                                             </div>
-                                            <div className="flex items-center justify-between mt-4">
-                                                <div className="flex items-center">
-                                                    {[1, 2, 3].map((i) => (
-                                                        <img key={i} src={`https://i.pravatar.cc/150?u=${trip.id}${i}`} className="w-8 h-8 rounded-full border-2 border-white object-cover -mr-2 relative z-10" />
-                                                    ))}
-                                                    <div className="w-8 h-8 rounded-full border-2 border-white bg-navy-900 text-white text-[10px] font-bold flex items-center justify-center relative z-0 pl-1">
-                                                        +{Math.floor(Math.random() * 5 + 3)}
+                                        ) : (
+                                            filteredTrips.map(trip => (
+                                                <div key={trip.id} className="group bg-white rounded-2xl border border-gray-100 p-3 flex gap-6 hover:shadow-md transition duration-300">
+                                                    <div className="w-64 h-40 flex-shrink-0 relative rounded-xl overflow-hidden">
+                                                        <img src={trip.image} alt={trip.title} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                                                    </div>
+                                                    <div className="flex-1 py-2 pr-4 flex flex-col">
+                                                        <div className="flex items-start justify-between mb-3">
+                                                            <div className={`px-2.5 py-1 text-[10px] uppercase tracking-wider font-bold rounded-md w-fit ${trip.status === 'CONFIRMED' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
+                                                                {trip.status === 'CONFIRMED' ? 'UPCOMING' : trip.status}
+                                                            </div>
+                                                        </div>
+                                                        <h3 className="text-xl font-bold text-navy-900 mb-2">{trip.title}</h3>
+                                                        <div className="flex items-center gap-4 text-sm text-gray-500 mb-auto">
+                                                            <div className="flex items-center gap-1.5"><Clock size={14} /> {trip.dates}</div>
+                                                            <div className="w-1 h-1 rounded-full bg-gray-300" />
+                                                            <div className="flex items-center gap-1.5"><MapPin size={14} /> {trip.destination}</div>
+                                                        </div>
+                                                        <div className="flex items-center justify-between mt-4">
+                                                            <div className="flex items-center">
+                                                                {[1, 2, 3].map((i) => (
+                                                                    <img key={i} src={`https://i.pravatar.cc/150?u=${trip.id}${i}`} className="w-8 h-8 rounded-full border-2 border-white object-cover -mr-2 relative z-10" />
+                                                                ))}
+                                                                <div className="w-8 h-8 rounded-full border-2 border-white bg-navy-900 text-white text-[10px] font-bold flex items-center justify-center relative z-0 pl-1">
+                                                                    +{Math.floor(Math.random() * 5 + 3)}
+                                                                </div>
+                                                            </div>
+                                                            <Link
+                                                                to={trip.status === 'CONFIRMED' ? `/trip-hub/${trip.tripId}` : `/trip/${trip.tripId}`}
+                                                                className="inline-flex items-center gap-2 px-6 py-2 rounded-xl bg-navy-900 text-white text-xs font-bold hover:bg-navy-800 transition shadow-sm no-underline"
+                                                            >
+                                                                {trip.status === 'CONFIRMED' ? 'View Chat' : 'View Request'} <ArrowRight size={14} />
+                                                            </Link>
+                                                        </div>
                                                     </div>
                                                 </div>
-                                                <Link
-                                                    to={trip.status === 'CONFIRMED' ? `/trip-hub/${trip.tripId}` : `/trip/${trip.tripId}`}
-                                                    className="inline-flex items-center gap-2 px-6 py-2 rounded-xl bg-navy-900 text-white text-xs font-bold hover:bg-navy-800 transition shadow-sm no-underline"
-                                                >
-                                                    {trip.status === 'CONFIRMED' ? 'View Chat' : 'View Request'} <ArrowRight size={14} />
-                                                </Link>
-                                            </div>
-                                        </div>
+                                            ))
+                                        )}
                                     </div>
-                                ))}
-                            </div>
+                                </>
+                            )}
                         </>
                     ) : (
                         <div className="space-y-6">
                             <h2 className="text-xl font-bold text-navy-900 mb-6 font-[var(--font-heading)]">Messages & Groups</h2>
 
-                            {(activeTrips.length === 0 && directChats.length === 0) ? (
-                                <div className="py-20 text-center bg-white rounded-3xl border border-dashed border-gray-200">
-                                    <MessageSquare size={40} className="mx-auto text-gray-200 mb-4" />
-                                    <p className="text-gray-400 font-medium">No messages yet. Join a trip to start chatting!</p>
+                            {chatsLoading ? (
+                                <div className="space-y-4">
+                                    {Array.from({ length: 3 }).map((_, i) => (
+                                        <div key={i} className="block p-5 bg-white rounded-2xl border border-gray-100 animate-pulse">
+                                            <div className="flex items-center gap-4">
+                                                <div className="w-12 h-12 rounded-xl bg-gray-200 flex items-center justify-center text-navy-900 font-bold">
+                                                    T
+                                                </div>
+                                                <div className="flex-1">
+                                                    <div className="flex items-center justify-between mb-1">
+                                                        <div className="h-4 bg-gray-200 rounded w-1/2 mb-1" />
+                                                        <div className="h-3 bg-gray-200 rounded w-1/4" />
+                                                    </div>
+                                                    <div className="h-3 bg-gray-200 rounded w-3/4" />
+                                                </div>
+                                                <div className="h-5 w-5 rounded-full bg-gray-200" />
+                                            </div>
+                                        </div>
+                                    ))}
                                 </div>
                             ) : (
                                 <div className="space-y-4">
-                                    {/* Group Chats */}
-                                    {activeTrips.map(trip => (
-                                        <Link
-                                            key={`group_${trip.id}`}
-                                            to={`/trip-hub/${trip.tripId}`}
-                                            className="block p-5 bg-white rounded-2xl border border-gray-100 hover:shadow-md transition no-underline group"
-                                        >
-                                            <div className="flex items-center gap-4">
-                                                <div className="w-12 h-12 rounded-xl bg-navy-50 flex items-center justify-center text-navy-900 font-bold group-hover:bg-amber-100 group-hover:text-amber-600 transition">
-                                                    {trip.title.charAt(0)}
-                                                </div>
-                                                <div className="flex-1">
-                                                    <div className="flex items-center justify-between mb-1">
-                                                        <h4 className="text-sm font-bold text-navy-900">{trip.title} Group</h4>
-                                                        <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Group</span>
+                                    {(activeTrips.length === 0 && directChats.length === 0) && (
+                                        <div className="py-20 text-center bg-white rounded-3xl border border-dashed border-gray-200">
+                                            <MessageSquare size={40} className="mx-auto text-gray-200 mb-4" />
+                                            <p className="text-gray-400 font-medium">No messages yet. Join a trip to start chatting!</p>
+                                        </div>
+                                    )}
+                                    {(activeTrips.length > 0 || directChats.length > 0) && (
+                                        <>
+                                            {/* Group Chats */}
+                                            {activeTrips.map(trip => (
+                                                <Link
+                                                    key={`group_${trip.id}`}
+                                                    to={`/trip-hub/${trip.tripId}`}
+                                                    className="block p-5 bg-white rounded-2xl border border-gray-100 hover:shadow-md transition no-underline group"
+                                                >
+                                                    <div className="flex items-center gap-4">
+                                                        <div className="w-12 h-12 rounded-xl bg-navy-50 flex items-center justify-center text-navy-900 font-bold group-hover:bg-amber-100 group-hover:text-amber-600 transition">
+                                                            {trip.title.charAt(0)}
+                                                        </div>
+                                                        <div className="flex-1">
+                                                            <div className="flex items-center justify-between mb-1">
+                                                                <h4 className="text-sm font-bold text-navy-900">{trip.title} Group</h4>
+                                                                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Group</span>
+                                                            </div>
+                                                            <p className="text-xs text-gray-500 truncate max-w-[400px]">Coordination for your {trip.destination} adventure.</p>
+                                                        </div>
+                                                        <ArrowRight size={16} className="text-gray-300 group-hover:text-navy-900 transition" />
                                                     </div>
-                                                    <p className="text-xs text-gray-500 truncate max-w-[400px]">Coordination for your {trip.destination} adventure.</p>
-                                                </div>
-                                                <ArrowRight size={16} className="text-gray-300 group-hover:text-navy-900 transition" />
-                                            </div>
-                                        </Link>
-                                    ))}
+                                                </Link>
+                                            ))}
 
-                                    {/* Direct Messages */}
-                                    {directChats.map(chat => (
-                                        <Link
-                                            key={`dm_${chat.id}`}
-                                            to={`/messages/${chat.id}`}
-                                            className="block p-5 bg-white rounded-2xl border border-gray-100 hover:shadow-md transition no-underline group"
-                                        >
-                                            <div className="flex items-center gap-4">
-                                                <div className="w-12 h-12 rounded-xl bg-amber-50 overflow-hidden relative group-hover:scale-105 transition-transform">
-                                                    <img src={chat.otherUser.profilePhoto || 'https://i.pravatar.cc/150'} className="w-full h-full object-cover" />
-                                                </div>
-                                                <div className="flex-1">
-                                                    <div className="flex items-center justify-between mb-1">
-                                                        <h4 className="text-sm font-bold text-navy-900">{chat.otherUser.displayName}</h4>
-                                                        <span className="text-[10px] text-amber-600 font-bold uppercase tracking-wider">Direct</span>
+                                            {/* Direct Messages */}
+                                            {directChats.map(chat => (
+                                                <Link
+                                                    key={`dm_${chat.id}`}
+                                                    to={`/messages/${chat.id}`}
+                                                    className="block p-5 bg-white rounded-2xl border border-gray-100 hover:shadow-md transition no-underline group"
+                                                >
+                                                    <div className="flex items-center gap-4">
+                                                        <div className="w-12 h-12 rounded-xl bg-amber-50 overflow-hidden relative group-hover:scale-105 transition-transform">
+                                                            <img src={chat.otherUser.profilePhoto || 'https://i.pravatar.cc/150'} className="w-full h-full object-cover" />
+                                                        </div>
+                                                        <div className="flex-1">
+                                                            <div className="flex items-center justify-between mb-1">
+                                                                <h4 className="text-sm font-bold text-navy-900">{chat.otherUser.displayName}</h4>
+                                                                <span className="text-[10px] text-amber-600 font-bold uppercase tracking-wider">Direct</span>
+                                                            </div>
+                                                            <p className="text-xs text-gray-500 truncate max-w-[400px]">{chat.lastMessage || `Start a conversation with ${chat.otherUser.displayName}`}</p>
+                                                        </div>
+                                                        <ArrowRight size={16} className="text-gray-300 group-hover:text-navy-900 transition" />
                                                     </div>
-                                                    <p className="text-xs text-gray-500 truncate max-w-[400px]">{chat.lastMessage || `Start a conversation with ${chat.otherUser.displayName}`}</p>
-                                                </div>
-                                                <ArrowRight size={16} className="text-gray-300 group-hover:text-navy-900 transition" />
-                                            </div>
-                                        </Link>
-                                    ))}
+                                                </Link>
+                                            ))}
+                                        </>
+                                    )}
                                 </div>
                             )}
                         </div>

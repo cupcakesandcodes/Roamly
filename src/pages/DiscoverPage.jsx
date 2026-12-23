@@ -32,9 +32,11 @@ export default function DiscoverPage() {
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
     const [savedTrips, setSavedTrips] = useState(new Set([2]))
     const [firebaseTrips, setFirebaseTrips] = useState([])
+    const [loading, setLoading] = useState(true)
 
     useEffect(() => {
         const fetchTrips = async () => {
+            setLoading(true)
             const { data, error } = await supabase
                 .from('trips')
                 .select('*')
@@ -43,6 +45,7 @@ export default function DiscoverPage() {
                 const fetched = data.map(doc => ({ id: doc.id, ...snakeToCamel(doc) }));
                 setFirebaseTrips(fetched)
             }
+            setLoading(false)
         };
 
         fetchTrips();
@@ -228,15 +231,61 @@ export default function DiscoverPage() {
                             </div>
 
                             {/* Trip Cards Grid */}
-                            <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                                {filteredTrips.map(trip => (
-                                    <DiscoverTripCard
-                                        key={trip.id}
-                                        trip={trip}
-                                        saved={savedTrips.has(trip.id)}
-                                        onToggleSave={() => toggleSave(trip.id)}
-                                    />
+                            <div className="mb-6 flex flex-wrap gap-2">
+                                {[...TRIP_TYPES, ...GROUP_SIZES].map((filter, i) => (
+                                    <button
+                                        key={i}
+                                        onClick={() => setSelectedType(selectedType === filter ? '' : filter)}
+                                        className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all border ${selectedType === filter
+                                            ? 'bg-navy-900 text-white border-navy-900 shadow-md'
+                                            : 'bg-white text-gray-500 border-gray-100 hover:border-gray-200 hover:text-navy-900'
+                                        }`}
+                                    >
+                                        {filter}
+                                    </button>
                                 ))}
+                                <button
+                                    onClick={() => { setSelectedType(''); setBudgetRange(5000); setSelectedGroupSize(''); setDepartureMonth(''); }}
+                                    className="px-3 py-1.5 rounded-full text-xs font-bold border border-amber-200 text-amber-600 bg-amber-50 hover:bg-amber-100 transition-all"
+                                >
+                                    Clear
+                                </button>
+                            </div>
+                            <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-6">
+                                {loading ? (
+                                    Array.from({ length: 6 }).map((_, i) => (
+                                        <div key={i} className="group bg-white rounded-2xl overflow-hidden border border-gray-100 animate-pulse">
+                                            <div className="h-52 bg-gray-200" />
+                                            <div className="p-5">
+                                                <div className="h-4 bg-gray-200 rounded w-3/4 mb-3" />
+                                                <div className="h-3 bg-gray-200 rounded w-1/2 mb-2" />
+                                                <div className="h-3 bg-gray-200 rounded w-1/3" />
+                                                <div className="flex items-center justify-between pt-4 border-t border-gray-50">
+                                                    <div className="h-8 w-8 rounded-full bg-gray-200" />
+                                                    <div className="h-8 w-9 rounded-full bg-gray-200" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))
+                                ) : filteredTrips.length === 0 ? (
+                                    <div className="col-span-full py-20 text-center bg-white rounded-3xl border border-dashed border-gray-200">
+                                        <Heart size={48} className="mx-auto text-gray-200 mb-4" />
+                                        <h3 className="text-xl font-bold text-navy-900 mb-2">No trips found</h3>
+                                        <p className="text-gray-500 mb-6">Try adjusting your filters or search for something else.</p>
+                                        <button onClick={() => { setSearch(''); setSelectedType(''); setBudgetRange(5000); setSelectedGroupSize(''); setDepartureMonth(''); }} className="px-6 py-3 bg-navy-900 text-white rounded-xl text-sm font-bold hover:bg-navy-800 transition-all">
+                                            Clear All Filters
+                                        </button>
+                                    </div>
+                                ) : (
+                                    filteredTrips.map(trip => (
+                                        <DiscoverTripCard
+                                            key={trip.id}
+                                            trip={trip}
+                                            saved={savedTrips.has(trip.id)}
+                                            onToggleSave={() => toggleSave(trip.id)}
+                                        />
+                                    ))
+                                )}
                             </div>
 
                             {/* Pagination Placeholder */}
