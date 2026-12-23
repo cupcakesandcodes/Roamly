@@ -37,7 +37,46 @@ export default function TravelerProfile() {
                     navigate(`/agency/${currentUser.uid}`, { replace: true });
                     return;
                 }
-                setProfileData(userProfile);
+                if (userProfile) {
+                    setProfileData(userProfile);
+                    setProfileLoading(false);
+                    return;
+                }
+                // userProfile is null but currentUser exists — fetch directly from Supabase
+                if (currentUser) {
+                    try {
+                        const { data, error } = await supabase
+                            .from('profiles')
+                            .select('*')
+                            .eq('id', currentUser.uid)
+                            .single();
+                        if (!error && data) {
+                            setProfileData(snakeToCamel(data));
+                        } else {
+                            // Profile truly doesn't exist — create a minimal one
+                            setProfileData({
+                                id: currentUser.uid,
+                                displayName: currentUser.user_metadata?.full_name || currentUser.email || 'User',
+                                email: currentUser.email || '',
+                                role: 'traveler',
+                                profilePhoto: currentUser.user_metadata?.avatar_url || '',
+                                onboardingComplete: false,
+                            });
+                        }
+                    } catch (err) {
+                        console.error("Error fetching own profile:", err);
+                        setProfileData({
+                            id: currentUser.uid,
+                            displayName: currentUser.user_metadata?.full_name || currentUser.email || 'User',
+                            email: currentUser.email || '',
+                            role: 'traveler',
+                            profilePhoto: currentUser.user_metadata?.avatar_url || '',
+                            onboardingComplete: false,
+                        });
+                    }
+                    setProfileLoading(false);
+                    return;
+                }
                 setProfileLoading(false);
             } else {
                 try {

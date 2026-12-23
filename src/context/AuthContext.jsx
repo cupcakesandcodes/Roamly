@@ -15,28 +15,69 @@ export function AuthProvider({ children }) {
     const [userProfile, setUserProfile] = useState(null);
     const [loading, setLoading] = useState(true);
 
+    // Fetch profile by UID
+    async function fetchProfile(uid) {
+        if (!uid) return null;
+        const { data, error } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', uid)
+            .single();
+        if (error) {
+            console.warn(`Profile fetch failed for ${uid}:`, error.message);
+            return null;
+        }
+        return snakeToCamel(data);
+    }
+
+    // Create or upsert a profile
+    async function createProfile(uid, profileData) {
+        const { error } = await supabase
+            .from('profiles')
+            .upsert({ id: uid, ...camelToSnake(profileData), created_at: new Date().toISOString() });
+        if (error) throw error;
+    }
+
     // Listen to auth state
     useEffect(() => {
         const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-            setCurrentUser(session?.user ?? null);
-            if (session?.user) {
-                const profile = await fetchProfile(session.user.id);
-                setUserProfile(profile);
+            console.log('Auth state change:', event, session?.user?.id);
 
-                // If no profile exists (new Google user), create one
-                if (!profile && event === 'SIGNED_IN') {
-                    const role = sessionStorage.getItem('roamly_google_role') || 'traveler';
-                    sessionStorage.removeItem('roamly_google_role');
-                    await createProfile(session.user.id, {
-                        display_name: session.user.user_metadata?.full_name || session.user.email || '',
-                        email: session.user.email || '',
-                        role,
-                        profile_photo: session.user.user_metadata?.avatar_url || '',
-                        onboarding_complete: false,
-                    });
-                    const newProfile = await fetchProfile(session.user.id);
-                    setUserProfile(newProfile);
+            setCurrentUser(session?.user ?? null);
+
+            if (session?.user) {
+                // Fetch existing profile
+                let profile = await fetchProfile(session.user.id);
+
+                // If no profile exists (new Google/email user), create one
+                if (!profile && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+                    try {
+                        const role = sessionStorage.getItem('roamly_google_role') || 'traveler';
+                        sessionStorage.removeItem('roamly_google_role');
+                        await createProfile(session.user.id, {
+                            display_name: session.user.user_metadata?.full_name || session.user.email || '',
+                            email: session.user.email || '',
+                            role,
+                            profile_photo: session.user.user_metadata?.avatar_url || '',
+                            onboarding_complete: false,
+                        });
+                        profile = await fetchProfile(session.user.id);
+                        console.log('Profile created for new user:', session.user.id);
+                    } catch (err) {
+                        console.error('Profile creation failed:', err);
+                        // Create a minimal profile from auth user data so the app doesn't break
+                        profile = {
+                            id: session.user.id,
+                            displayName: session.user.user_metadata?.full_name || session.user.email || 'User',
+                            email: session.user.email || '',
+                            role: 'traveler',
+                            profilePhoto: session.user.user_metadata?.avatar_url || '',
+                            onboardingComplete: false,
+                        };
+                    }
                 }
+
+                setUserProfile(profile);
             } else {
                 setUserProfile(null);
             }
@@ -97,23 +138,6 @@ export function AuthProvider({ children }) {
 
     // ── Profile Methods ──
 
-    async function fetchProfile(uid) {
-        const { data, error } = await supabase
-            .from('profiles')
-            .select('*')
-            .eq('id', uid)
-            .single();
-        if (error) return null;
-        return snakeToCamel(data);
-    }
-
-    async function createProfile(uid, profileData) {
-        const { error } = await supabase
-            .from('profiles')
-            .upsert({ id: uid, ...camelToSnake(profileData), created_at: new Date().toISOString() });
-        if (error) throw error;
-    }
-
     async function updateUserProfile(data) {
         if (!currentUser) throw new Error('Not authenticated');
         const { error } = await supabase
@@ -159,7 +183,7 @@ export function AuthProvider({ children }) {
         if (!currentUser) throw new Error('Not authenticated');
         await supabase
             .from('profiles')
-            .update({ ...profileData, onboarding_complete: true, updated_at: new Date().toISOString() })
+            .update({ ...camelToSnake(profileData), onboarding_complete: true, updated_at: new Date().toISOString() })
             .eq('id', currentUser.id);
         const profile = await fetchProfile(currentUser.id);
         setUserProfile(profile);
