@@ -96,14 +96,14 @@ export default function AgentNavbar({ customActions }) {
                                 onClick={() => setProfileOpen(!profileOpen)}
                                 className="flex items-center gap-3 hover:bg-neutral-50 p-1 rounded-full px-2 transition-all border border-transparent hover:border-neutral-100 bg-transparent cursor-pointer"
                             >
-                                <div className="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center overflow-hidden border border-neutral-200">
-                                    {agencyPhoto ? <img src={agencyPhoto} className="w-full h-full object-cover" /> : <User size={16} className="text-neutral-400" />}
+                                <div className="w-8 h-8 rounded-xl bg-navy-900 text-white flex items-center justify-center font-black text-xs shadow-md overflow-hidden">
+                                    {agencyPhoto ? <img src={agencyPhoto} className="w-full h-full object-cover" /> : initials}
                                 </div>
                                 <div className="text-left hidden lg:block">
                                     <p className="text-[11px] font-black text-navy-900 leading-none uppercase tracking-wider">{agencyName}</p>
                                     <p className="text-[9px] text-amber-600 font-bold uppercase mt-1">Verified Agent</p>
                                 </div>
-                                <ChevronDown size={14} className={`text-neutral-400 transition-transform ${profileOpen ? 'rotate-180' : ''}`} />
+                                <ChevronDown size={14} className={`text-secondary transition-transform ${profileOpen ? 'rotate-180' : ''}`} />
                             </button>
 
                             {profileOpen && (
@@ -128,7 +128,7 @@ export default function AgentNavbar({ customActions }) {
                     </div>
 
                     {/* Mobile toggle */}
-                    <button onClick={() => setOpen(!open)} className="md:hidden p-2 text-neutral-400 hover:bg-neutral-50 rounded-lg transition-colors border border-transparent hover:border-neutral-100">
+                    <button onClick={() => setOpen(!open)} className="md:hidden p-2 text-secondary hover:bg-neutral-50 rounded-lg transition-colors border border-transparent hover:border-neutral-100">
                         {open ? <X size={20} /> : <Menu size={20} />}
                     </button>
                 </div>
@@ -137,7 +137,7 @@ export default function AgentNavbar({ customActions }) {
                 {open && (
                     <div className="md:hidden py-4 border-t border-neutral-100 space-y-4">
                         <div className="relative px-2">
-                            <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-neutral-400" size={16} />
+                            <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-secondary" size={16} />
                             <input
                                 type="text"
                                 placeholder="Search..."
@@ -145,35 +145,35 @@ export default function AgentNavbar({ customActions }) {
                             />
                         </div>
                         <div className="space-y-1">
-                            <Link to="/agent/dashboard" className="block px-4 py-2.5 text-sm font-bold text-navy-900 bg-neutral-50 rounded-xl no-underline">
+                            <Link to="/agent/dashboard" className="block px-4 py-2.5 text-sm font-medium text-primary-dark bg-neutral-50 rounded-xl no-underline">
                                 Dashboard Overview
                             </Link>
-                            <Link to="/agent/trip-builder" className="block px-4 py-2.5 text-sm font-bold text-amber-600 hover:bg-amber-5 rounded-xl no-underline flex items-center gap-2">
+                            <Link to="/agent/trip-builder" className="block px-4 py-2.5 text-sm font-bold text-accent-blue hover:bg-accent-blue/5 rounded-xl no-underline flex items-center gap-2">
                                 <Sparkles size={18} /> AI Trip Builder
                             </Link>
-                            <Link to="/agent/trips" className="block px-4 py-2.5 text-sm font-bold text-secondary hover:bg-neutral-50 hover:text-navy-900 rounded-xl transition-colors no-underline">
+                            <Link to="/agent/trips" className="block px-4 py-2.5 text-sm font-medium text-secondary hover:bg-neutral-50 hover:text-primary-dark rounded-xl transition-colors no-underline">
                                 Manage Trips
                             </Link>
-                            <Link to="/agent/bookings" className="block px-4 py-2.5 text-sm font-bold text-secondary hover:bg-neutral-50 hover:text-navy-900 rounded-xl transition-colors no-underline flex items-center justify-between">
+                            <Link to="/agent/bookings" className="block px-4 py-2.5 text-sm font-medium text-secondary hover:bg-neutral-50 hover:text-primary-dark rounded-xl transition-colors no-underline flex items-center justify-between">
                                 Booking Requests
-                                <span className="bg-amber-100 text-amber-800 text-[10px] font-black px-2 py-0.5 rounded-full">3 New</span>
+                                <span className="bg-accent-terracotta text-white text-[10px] font-bold px-2 py-0.5 rounded-full">3 New</span>
                             </Link>
                         </div>
                         <div className="h-px bg-neutral-100 my-2 mx-2"></div>
                         <div className="flex items-center gap-3 px-4 py-2">
-                            <div className="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center overflow-hidden border border-neutral-200">
-                                {initials}
+                            <div className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-bold text-sm">
+                                EK
                             </div>
                             <div>
-                                <p className="text-sm font-bold text-navy-900 leading-tight">{agencyName}</p>
+                                <p className="text-sm font-bold text-primary-dark leading-tight">Elevate Travels</p>
                                 <p className="text-xs text-secondary">Pro Agent</p>
                             </div>
                         </div>
                         <div className="space-y-1">
-                            <Link to="/profile/me" className="block px-4 py-2.5 text-sm font-bold text-secondary hover:bg-neutral-50 hover:text-navy-900 rounded-xl transition-colors no-underline">
+                            <Link to="/profile/me" className="block px-4 py-2.5 text-sm font-medium text-secondary hover:bg-neutral-50 hover:text-primary-dark rounded-xl transition-colors no-underline">
                                 My Agency Profile
                             </Link>
-                            <button className="w-full flex items-center px-4 py-2.5 text-sm font-bold text-amber-700 hover:bg-amber-50 rounded-xl transition-colors">
+                            <button className="w-full flex items-center px-4 py-2.5 text-sm font-medium text-accent-terracotta hover:bg-accent-terracotta/5 rounded-xl transition-colors">
                                 Sign out
                             </button>
                         </div>

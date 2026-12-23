@@ -7,7 +7,6 @@ import {
 } from 'lucide-react'
 import StarRating from '../components/StarRating'
 import VerifiedBadge from '../components/VerifiedBadge'
-import TripCard from '../components/TripCard'
 import { useAuth } from '../context/AuthContext'
 import { TRIPS } from '../data/trips'
 import { supabase } from '../supabase'
@@ -279,7 +278,7 @@ export default function DiscoverPage() {
                                     </div>
                                 ) : (
                                     filteredTrips.map(trip => (
-                                        <TripCard
+                                        <DiscoverTripCard
                                             key={trip.id}
                                             trip={trip}
                                             saved={savedTrips.has(trip.id)}
@@ -336,4 +335,77 @@ export default function DiscoverPage() {
 
 function CheckIcon({ size, className }) {
     return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="20 6 9 17 4 12"></polyline></svg>
+}
+
+/* ──────────────────── Discover Trip Card ──────────────────── */
+function DiscoverTripCard({ trip, saved, onToggleSave }) {
+    return (
+        <div className="group bg-white rounded-2xl overflow-hidden border border-gray-100 hover:shadow-xl transition-all duration-300">
+            {/* Image Section */}
+            <div className="relative h-52 overflow-hidden">
+                <Link to={`/trip/${trip.id}`} className="block h-full">
+                    <img
+                        src={trip.image}
+                        alt={trip.title}
+                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                    />
+                </Link>
+                {/* Save button */}
+                <button
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggleSave() }}
+                    className="absolute top-3 right-3 w-10 h-10 rounded-full bg-white/90 backdrop-blur-sm hover:bg-white flex items-center justify-center transition-all shadow-sm cursor-pointer px-0 py-0"
+                >
+                    <Heart size={18} className={saved ? 'fill-red-500 text-red-500' : 'text-gray-500'} />
+                </button>
+                {/* Overlay Badge */}
+                <div className="absolute bottom-3 left-3 bg-white/95 backdrop-blur-sm px-3 py-1 rounded-full text-[10px] font-bold text-navy-900 shadow-sm uppercase tracking-wider">
+                    {trip.duration}
+                </div>
+            </div>
+
+            {/* Content Section */}
+            <div className="p-5">
+                <div className="flex items-start justify-between gap-3 mb-2">
+                    <Link to={`/trip/${trip.id}`} className="no-underline">
+                        <h3 className="text-[15px] font-bold text-navy-900 leading-snug hover:text-amber-600 transition-colors">{trip.title || 'Untitled Trip'}</h3>
+                    </Link>
+                    <div className="text-right flex-shrink-0">
+                        <p className="text-[10px] uppercase tracking-widest text-gray-400 font-bold leading-tight">From</p>
+                        <p className="text-lg font-bold text-navy-900 mt-0.5">${(trip.price || 0).toLocaleString()}</p>
+                    </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 text-xs text-gray-400 mb-5">
+                    <MapPin size={11} /> {trip.destination || 'Unknown Location'}
+                </div>
+
+                {/* Agent Row */}
+                <div className="flex items-center justify-between pt-4 border-t border-gray-50">
+                    <div className="flex items-center gap-2.5">
+                        <img
+                            src={trip.agentAvatar || "https://ui-avatars.com/api/?name=" + (trip.agentName || "Agent")}
+                            alt={trip.agentName || "Agent"}
+                            className="w-8 h-8 rounded-full object-cover ring-2 ring-gray-50 bg-gray-100"
+                        />
+                        <div>
+                            <p className="text-xs font-bold text-navy-900 flex items-center gap-1">
+                                {trip.agentName || 'Roamly Agent'}
+                                {trip.agentVerified && <VerifiedBadge size={12} />}
+                            </p>
+                            <div className="flex items-center gap-1 mt-0.5">
+                                <Star size={10} className="fill-amber-400 text-amber-400" />
+                                <span className="text-[10px] font-bold text-gray-400">{trip.agentRating || 'New'}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <Link
+                        to={`/trip/${trip.id}`}
+                        className="w-9 h-9 rounded-full bg-surface hover:bg-navy-900 hover:text-white transition-all flex items-center justify-center text-navy-900 no-underline px-0 py-0"
+                    >
+                        <ArrowRight size={14} />
+                    </Link>
+                </div>
+            </div>
+        </div>
+    )
 }
