@@ -81,6 +81,22 @@ export function AuthProvider({ children }) {
                     }
                 }
 
+                // If profile already existed OR was just created, respect the Google-role choice
+                // so that a returning user who picked "Agent" isn't stuck as "Traveler".
+                const chosenRole = sessionStorage.getItem('roamly_google_role');
+                if (chosenRole && profile && profile.role !== chosenRole) {
+                    try {
+                        await supabase
+                            .from('profiles')
+                            .update({ role: chosenRole, updated_at: new Date().toISOString() })
+                            .eq('id', session.user.id);
+                        const updated = await fetchProfile(session.user.id);
+                        if (updated) setUserProfile(updated);
+                    } catch (err) {
+                        console.error('Failed to update profile role:', err);
+                    }
+                }
+
                 setUserProfile(profile);
             } else {
                 setUserProfile(null);
