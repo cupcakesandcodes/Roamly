@@ -7,6 +7,7 @@ export default function Navbar() {
     const [open, setOpen] = useState(false)
     const { currentUser, userProfile, logout } = useAuth()
     const navigate = useNavigate()
+    const dashboardPath = userProfile?.role === 'agent' ? '/agent/dashboard' : '/dashboard'
 
     const handleLogout = async () => {
         await logout()
@@ -38,7 +39,7 @@ export default function Navbar() {
                         {/* Auth Section */}
                         {currentUser ? (
                             <div className="flex items-center gap-4">
-                                <Link to="/dashboard" className="text-sm font-medium text-text-secondary hover:text-navy-900 transition-colors no-underline">
+                                <Link to={dashboardPath} className="text-sm font-medium text-text-secondary hover:text-navy-900 transition-colors no-underline">
                                     Dashboard
                                 </Link>
                                 <div className="flex items-center gap-2 border-l border-gray-200 pl-4">
@@ -95,7 +96,7 @@ export default function Navbar() {
 
                         {currentUser ? (
                             <>
-                                <Link to="/dashboard" className="block px-3 py-2 rounded-lg text-sm font-medium text-text-secondary hover:bg-surface-muted transition no-underline">
+                                <Link to={dashboardPath} className="block px-3 py-2 rounded-lg text-sm font-medium text-text-secondary hover:bg-surface-muted transition no-underline">
                                     Dashboard
                                 </Link>
                                 <Link to="/profile/me" className="block px-3 py-2 rounded-lg text-sm font-bold text-navy-900 bg-amber-50 border border-amber-100 transition no-underline flex items-center gap-2 mt-2">

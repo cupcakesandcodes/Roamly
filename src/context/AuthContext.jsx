@@ -54,29 +54,30 @@ export function AuthProvider({ children }) {
 
                 // If no profile exists (new Google/email user), create one
                 if (!profile && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+                    const intendedRole = sessionStorage.getItem('roamly_google_role') || 'traveler';
+                    sessionStorage.removeItem('roamly_google_role');
+                    // Minimal profile from auth data so the app doesn't break (keeps chosen role)
+                    const fallbackProfile = {
+                        id: session.user.id,
+                        displayName: session.user.user_metadata?.full_name || session.user.email || 'User',
+                        email: session.user.email || '',
+                        role: intendedRole,
+                        profilePhoto: session.user.user_metadata?.avatar_url || '',
+                        onboardingComplete: false,
+                    };
                     try {
-                        const role = sessionStorage.getItem('roamly_google_role') || 'traveler';
-                        sessionStorage.removeItem('roamly_google_role');
                         await createProfile(session.user.id, {
                             display_name: session.user.user_metadata?.full_name || session.user.email || '',
                             email: session.user.email || '',
-                            role,
+                            role: intendedRole,
                             profile_photo: session.user.user_metadata?.avatar_url || '',
                             onboarding_complete: false,
                         });
-                        profile = await fetchProfile(session.user.id);
+                        profile = (await fetchProfile(session.user.id)) || fallbackProfile;
                         console.log('Profile created for new user:', session.user.id);
                     } catch (err) {
                         console.error('Profile creation failed:', err);
-                        // Create a minimal profile from auth user data so the app doesn't break
-                        profile = {
-                            id: session.user.id,
-                            displayName: session.user.user_metadata?.full_name || session.user.email || 'User',
-                            email: session.user.email || '',
-                            role: 'traveler',
-                            profilePhoto: session.user.user_metadata?.avatar_url || '',
-                            onboardingComplete: false,
-                        };
+                        profile = fallbackProfile;
                     }
                 }
 

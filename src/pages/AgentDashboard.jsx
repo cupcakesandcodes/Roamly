@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
     Users,
     Map as MapIcon,
@@ -17,7 +17,13 @@ import { supabase } from '../supabase'
 import { useAuth } from '../context/AuthContext'
 
 const AgentDashboard = () => {
-    const { currentUser } = useAuth();
+    const { currentUser, userProfile } = useAuth();
+    const navigate = useNavigate();
+
+    // Travelers belong on the traveler dashboard, not here
+    useEffect(() => {
+        if (userProfile && userProfile.role !== 'agent') navigate('/dashboard', { replace: true });
+    }, [userProfile, navigate]);
     const [trips, setTrips] = useState([]);
     const [pendingRequests, setPendingRequests] = useState([]);
     const [loading, setLoading] = useState(true);

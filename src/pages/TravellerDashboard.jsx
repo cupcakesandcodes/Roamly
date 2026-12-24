@@ -50,6 +50,11 @@ export default function TravellerDashboard() {
     const [bookingsLoading, setBookingsLoading] = useState(true)
     const [chatsLoading, setChatsLoading] = useState(true)
 
+    // Agents belong on the agent dashboard, not here
+    useEffect(() => {
+        if (userProfile?.role === 'agent') navigate('/agent/dashboard', { replace: true })
+    }, [userProfile, navigate])
+
     const handleLogout = async () => {
         try {
             await logout()

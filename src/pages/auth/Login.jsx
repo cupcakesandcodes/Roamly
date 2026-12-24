@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 
 export default function Login() {
     const navigate = useNavigate();
-    const { signInWithEmail, signInWithGoogle, currentUser, userProfile, loading: authLoading } = useAuth();
+    const { signInWithEmail, signInWithGoogle, fetchProfile, currentUser, userProfile, loading: authLoading } = useAuth();
 
     const [googleRole, setGoogleRole] = useState('traveler');
     const [showPassword, setShowPassword] = useState(false);
@@ -32,9 +32,15 @@ export default function Login() {
         setError('');
         setLoading(true);
         try {
-            await signInWithEmail(form.email, form.password);
-            // Route based on profile role
-            navigate('/discover');
+            const user = await signInWithEmail(form.email, form.password);
+            // Route based on the account's saved role (not the login picker)
+            const profile = await fetchProfile(user.id);
+            const isAgent = profile?.role === 'agent';
+            if (profile && !profile.onboardingComplete) {
+                navigate(isAgent ? '/onboarding/agent' : '/onboarding/traveler');
+            } else {
+                navigate(isAgent ? '/agent/dashboard' : '/discover');
+            }
         } catch (err) {
             console.error(err);
             const msg = err.message || '';
