@@ -186,7 +186,7 @@ export default function TravellerDashboard() {
                         <div className="w-6 flex justify-center"><Bookmark size={20} /></div>
                         Saved
                     </Link>
-                    <Link to={`/profile/${currentUser?.uid}`} className="flex items-center gap-4 px-4 py-3 rounded-3xl text-text-secondary hover:text-navy-900 hover:bg-neutral-100 font-black transition cursor-pointer no-underline">
+                    <Link to={`/profile/${currentUser?.uid || currentUser?.id}`} className="flex items-center gap-4 px-4 py-3 rounded-3xl text-text-secondary hover:text-navy-900 hover:bg-neutral-100 font-black transition cursor-pointer no-underline">
                         <div className="w-6 flex justify-center"><User size={20} /></div>
                         Profile
                     </Link>

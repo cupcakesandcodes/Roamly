@@ -10,6 +10,9 @@ export function useAuth() {
     return ctx;
 }
 
+// Supabase users expose `id`; the app reads `uid` — normalize once here.
+const normalizeUser = (user) => (user ? { ...user, uid: user.id } : null);
+
 export function AuthProvider({ children }) {
     const [currentUser, setCurrentUser] = useState(null);
     const [userProfile, setUserProfile] = useState(null);
@@ -43,7 +46,7 @@ export function AuthProvider({ children }) {
         const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
             console.log('Auth state change:', event, session?.user?.id);
 
-            setCurrentUser(session?.user ?? null);
+            setCurrentUser(normalizeUser(session?.user ?? null));
 
             if (session?.user) {
                 // Fetch existing profile

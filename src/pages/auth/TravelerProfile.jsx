@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
     MapPin, Flag, Globe, Mail, Star, Shield, Camera,
     Mountain, Crown, Calendar, Instagram, Linkedin, Image,
-    Settings, LogOut, Loader2, Edit3, User
+    Settings, LogOut, Loader2, Edit3, User, MessageSquare
 } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import { useAuth } from '../../context/AuthContext';
@@ -23,7 +23,8 @@ export default function TravelerProfile() {
     const [profileData, setProfileData] = useState(null);
     const [profileLoading, setProfileLoading] = useState(true);
 
-    const isMe = !uid || uid === 'me' || uid === currentUser?.uid;
+    const myUid = currentUser?.uid || currentUser?.id;
+    const isMe = !uid || uid === 'me' || uid === 'undefined' || uid === 'null' || uid === myUid;
 
     useEffect(() => {
         if (!authLoading && !currentUser) {
@@ -34,7 +35,7 @@ export default function TravelerProfile() {
         const fetchProfile = async () => {
             if (isMe) {
                 if (userProfile?.role === 'agent') {
-                    navigate(`/agency/${currentUser.uid}`, { replace: true });
+                    navigate(`/agency/${myUid}`, { replace: true });
                     return;
                 }
                 if (userProfile) {
@@ -48,14 +49,14 @@ export default function TravelerProfile() {
                         const { data, error } = await supabase
                             .from('profiles')
                             .select('*')
-                            .eq('id', currentUser.uid)
+                            .eq('id', myUid)
                             .single();
                         if (!error && data) {
                             setProfileData(snakeToCamel(data));
                         } else {
                             // Profile truly doesn't exist — create a minimal one
                             setProfileData({
-                                id: currentUser.uid,
+                                id: myUid,
                                 displayName: currentUser.user_metadata?.full_name || currentUser.email || 'User',
                                 email: currentUser.email || '',
                                 role: 'traveler',
@@ -66,7 +67,7 @@ export default function TravelerProfile() {
                     } catch (err) {
                         console.error("Error fetching own profile:", err);
                         setProfileData({
-                            id: currentUser.uid,
+                            id: myUid,
                             displayName: currentUser.user_metadata?.full_name || currentUser.email || 'User',
                             email: currentUser.email || '',
                             role: 'traveler',
@@ -115,19 +116,24 @@ export default function TravelerProfile() {
 
     if (!profileData) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-neutral-50 text-center">
-                <div>
-                    <Loader2 size={32} className="text-amber-500 animate-spin mx-auto mb-4" />
-                    <p className="text-secondary">Profile not found or loading...</p>
-                    <Link to="/dashboard" className="text-navy-900 font-bold mt-4 inline-block">Back to Dashboard</Link>
+            <div className="min-h-screen flex items-center justify-center bg-neutral-50 text-center px-4">
+                <div className="bg-white rounded-3xl border border-neutral-100 shadow-lg shadow-navy-900/10 p-10 max-w-sm w-full">
+                    <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-amber-100 flex items-center justify-center">
+                        <User size={24} className="text-amber-600" />
+                    </div>
+                    <h2 className="text-lg font-black font-heading text-navy-900 mb-2">Profile not found</h2>
+                    <p className="text-sm text-text-secondary mb-6">This profile doesn't exist or couldn't be loaded.</p>
+                    <Link to="/dashboard" className="inline-flex items-center gap-2 px-6 py-3 rounded-3xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-black shadow-lg shadow-navy-900/10 active:scale-[0.98] transition-all no-underline">
+                        Back to Dashboard
+                    </Link>
                 </div>
             </div>
         );
     }
 
     const p = profileData;
-    const photoURL = p.profilePhoto || currentUser?.photoURL || '';
-    const name = p.displayName || currentUser?.displayName || 'Traveler';
+    const photoURL = p.profilePhoto || currentUser?.user_metadata?.avatar_url || '';
+    const name = p.displayName || currentUser?.user_metadata?.full_name || 'Traveler';
 
     const handleLogout = async () => {
         await logout();
@@ -196,7 +202,7 @@ export default function TravelerProfile() {
                                     ) : (
                                         <button
                                             onClick={() => {
-                                                const chatParticipants = [currentUser.uid, uid].sort();
+                                                const chatParticipants = [myUid, uid].sort();
                                                 const chatId = `dm_${chatParticipants[0]}_${chatParticipants[1]}`;
                                                 navigate(`/messages/${chatId}`);
                                             }}
