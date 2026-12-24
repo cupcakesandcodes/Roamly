@@ -26,18 +26,17 @@ const AgentDashboard = () => {
         totalTrips: 0,
         activeTravellers: 0,
         totalRevenue: 0,
-        averageRating: 4.8 // Mock rating for now
+        averageRating: 4.8
     });
 
     useEffect(() => {
         if (!currentUser) return;
 
-        // Initial fetch for trips
         const fetchTrips = async () => {
             const { data, error } = await supabase
                 .from('trips')
                 .select('*')
-                .eq('agentId', currentUser.uid);
+                .eq('agent_id', currentUser.uid);
             if (!error && data) {
                 setTrips(data);
                 const totalTrips = data.length;
@@ -51,7 +50,6 @@ const AgentDashboard = () => {
             }
         };
 
-        // Initial fetch for pending requests
         const fetchRequests = async () => {
             const { data, error } = await supabase
                 .from('bookings')
@@ -66,12 +64,11 @@ const AgentDashboard = () => {
         fetchTrips();
         fetchRequests();
 
-        // Real-time subscriptions
         const tripsChannel = supabase
             .channel('agent-trips')
             .on(
                 'postgres_changes',
-                { event: '*', schema: 'public', table: 'trips', filter: `agentId=eq.${currentUser.uid}` },
+                { event: '*', schema: 'public', table: 'trips', filter: `agent_id=eq.${currentUser.uid}` },
                 () => fetchTrips()
             )
             .subscribe();
@@ -91,19 +88,16 @@ const AgentDashboard = () => {
         };
     }, [currentUser]);
 
-    // Handle Accept/Decline
     const handleUpdateRequestStatus = async (requestId, tripId, newStatus, guests) => {
         try {
             setProcessingRequest(requestId);
 
-            // 1. Update the booking status
             const { error: bookingError } = await supabase
                 .from('bookings')
                 .update({ status: newStatus })
                 .eq('id', requestId);
             if (bookingError) throw bookingError;
 
-            // 2. If CONFIRMED, update the trip's spotsFilled
             if (newStatus === 'CONFIRMED') {
                 const { data: tripData, error: tripError } = await supabase
                     .from('trips')
@@ -125,12 +119,11 @@ const AgentDashboard = () => {
         }
     };
 
-    // Filter pending requests to only show those for the agent's trips
     const agentPendingRequests = pendingRequests.filter(req => trips.some(t => t.id === req.tripId));
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-surface flex items-center justify-center">
+            <div className="min-h-screen bg-neutral-50 flex items-center justify-center">
                 <Loader2 className="animate-spin text-amber-500" size={48} />
             </div>
         );
@@ -139,36 +132,36 @@ const AgentDashboard = () => {
     return (
         <>
             <AgentNavbar />
-            <div className="pt-24 pb-16 min-h-screen bg-surface">
+            <div className="pt-24 pb-16 min-h-screen bg-neutral-50">
                 <div className="container mx-auto px-4 max-w-7xl">
 
                     {/* Header Section */}
-                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
                         <div>
-                            <h1 className="text-3xl font-bold font-heading text-primary-dark">Agent Dashboard</h1>
-                            <p className="text-secondary mt-1">Welcome back! Here's an overview of your trips.</p>
+                            <h1 className="text-3xl font-black font-heading text-navy-900 tracking-tight">Agent Dashboard</h1>
+                            <p className="text-text-secondary mt-2">Welcome back! Here's an overview of your trips.</p>
                         </div>
-                        <Link to="/agent/trip-builder" className="btn-primary flex items-center gap-2">
+                        <Link to="/agent/trip-builder" className="flex items-center gap-2 px-6 py-3 rounded-3xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-black shadow-lg shadow-navy-900/10 active:scale-[0.98] transition-all no-underline">
                             <Plus size={20} />
                             Create New Trip
                         </Link>
                     </div>
 
                     {/* Stats Grid */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
                         <StatCard
                             icon={<MapIcon className="text-white" size={24} />}
                             label="Total Trips"
                             value={stats.totalTrips}
                             trend="Active listings"
-                            bgColor="bg-sky-500"
+                            bgColor="bg-navy-900"
                         />
                         <StatCard
                             icon={<Users className="text-white" size={24} />}
                             label="Active Travellers"
                             value={stats.activeTravellers}
                             trend="Total booked"
-                            bgColor="bg-rose-500"
+                            bgColor="bg-amber-500"
                         />
                         <StatCard
                             icon={<DollarSign className="text-white" size={24} />}
@@ -182,35 +175,37 @@ const AgentDashboard = () => {
                             label="Average Rating"
                             value={stats.averageRating}
                             trend="Based on reviews"
-                            bgColor="bg-emerald-600"
+                            bgColor="bg-navy-900"
                         />
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
 
-                        {/* Active Trips Table */}
+                        {/* Active Trips */}
                         <div className="lg:col-span-2">
-                            <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 overflow-hidden">
-                                <div className="p-6 border-b border-neutral-100 flex justify-between items-center">
-                                    <h2 className="text-xl font-bold font-heading">Active Trips</h2>
-                                    <button className="text-accent-blue font-medium text-sm hover:underline">View All</button>
+                            <div className="bg-white rounded-3xl shadow-lg shadow-navy-900/10 border border-neutral-100 overflow-hidden">
+                                <div className="p-8 border-b border-neutral-100 flex justify-between items-center">
+                                    <h2 className="text-2xl font-black font-heading text-navy-900">Active Trips</h2>
+                                    <button className="text-amber-600 font-bold text-sm hover:text-amber-700 transition-colors no-underline">View All</button>
                                 </div>
-                                <div className="overflow-x-auto">
-                                    <table className="w-full">
-                                        <thead className="bg-neutral-50 text-secondary text-sm font-medium text-left">
+                                <div className="overflow-x-auto p-4">
+                                    <table className="w-full text-sm">
+                                        <thead className="bg-neutral-50 text-text-secondary text-xs font-bold text-left uppercase tracking-wider">
                                             <tr>
-                                                <th className="py-4 px-6">Trip Name</th>
-                                                <th className="py-4 px-6">Status</th>
-                                                <th className="py-4 px-6">Spots Filled</th>
-                                                <th className="py-4 px-6">Price</th>
-                                                <th className="py-4 px-6"></th>
+                                                <th className="py-5 px-6 font-normal">Trip Name</th>
+                                                <th className="py-5 px-6 font-normal">Status</th>
+                                                <th className="py-5 px-6 font-normal">Spots Filled</th>
+                                                <th className="py-5 px-6 font-normal">Price</th>
+                                                <th className="py-5 px-6 font-normal"></th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-neutral-100 text-sm">
+                                        <tbody className="divide-y divide-neutral-100">
                                             {trips.length === 0 ? (
                                                 <tr>
-                                                    <td colSpan="5" className="py-12 text-center text-secondary">
-                                                        No active trips found. Create one to get started!
+                                                    <td colSpan="5" className="py-20 text-center text-text-secondary">
+                                                        <MapIcon size={32} className="mx-auto text-neutral-200 mb-4" />
+                                                        <p className="font-bold text-navy-900 mb-2">No active trips found.</p>
+                                                        <p className="text-xs">Create one to get started!</p>
                                                     </td>
                                                 </tr>
                                             ) : trips.map((trip) => {
@@ -220,36 +215,35 @@ const AgentDashboard = () => {
                                                 const status = isFull ? 'Full' : (filled > 0 ? 'Enrolling' : 'Upcoming');
 
                                                 return (
-                                                    <tr key={trip.id} className="hover:bg-neutral-50 transition-colors">
-                                                        <td className="py-4 px-6">
-                                                            <Link to={`/trip/${trip.id}`} className="font-bold text-primary-dark hover:text-sky-600 transition-colors">{trip.title}</Link>
-                                                            <p className="text-secondary text-xs mt-1">{trip.duration}</p>
+                                                    <tr key={trip.id} className="hover:bg-amber-50/50 transition-colors border-b border-neutral-50 last:border-0">
+                                                        <td className="py-6 px-6">
+                                                            <Link to={`/trip/${trip.id}`} className="font-bold text-navy-900 hover:text-amber-600 transition-colors">{trip.title}</Link>
+                                                            <p className="text-text-secondary text-xs mt-1">{trip.duration}</p>
                                                         </td>
-                                                        <td className="py-4 px-6">
-                                                            <span className={`px-3 py-1 rounded-full text-xs font-medium
-                                ${status === 'Enrolling' ? 'bg-accent-blue/10 text-accent-blue' : ''}
-                                ${status === 'Full' ? 'bg-accent-terracotta/10 text-accent-terracotta' : ''}
-                                ${status === 'Upcoming' ? 'bg-primary/10 text-primary-dark' : ''}
-                              `}>
+                                                        <td className="py-6 px-6">
+                                                            <span className={`px-3 py-1.5 rounded-full text-[10px] font-black
+                                                            ${status === 'Enrolling' || status === 'Upcoming' ? 'bg-amber-100 text-amber-700' : ''}
+                                                            ${status === 'Full' ? 'bg-navy-100 text-navy-700' : ''}
+                                                          `}>
                                                                 {status}
                                                             </span>
                                                         </td>
-                                                        <td className="py-4 px-6">
+                                                        <td className="py-6 px-6">
                                                             <div className="flex items-center gap-2">
-                                                                <div className="w-full bg-neutral-100 rounded-full h-2 max-w-[80px]">
+                                                                <div className="w-full bg-neutral-100 rounded-full h-1.5 max-w-[80px]">
                                                                     <div
-                                                                        className="bg-primary rounded-full h-2"
+                                                                        className="bg-amber-500 rounded-full h-1.5"
                                                                         style={{ width: `${(filled / total) * 100}%` }}
                                                                     ></div>
                                                                 </div>
-                                                                <span className="text-secondary text-xs">{filled}/{total}</span>
+                                                                <span className="text-text-secondary text-xs font-bold">{filled}/{total}</span>
                                                             </div>
                                                         </td>
-                                                        <td className="py-4 px-6 font-medium text-primary-dark">
+                                                        <td className="py-6 px-6 font-bold text-navy-900">
                                                             ${(trip.price || 0).toLocaleString()}
                                                         </td>
-                                                        <td className="py-4 px-6 text-right">
-                                                            <button className="text-secondary hover:text-primary-dark transition-colors">
+                                                        <td className="py-6 px-6 text-right">
+                                                            <button className="text-text-secondary hover:text-navy-900 transition-colors">
                                                                 <MoreVertical size={18} />
                                                             </button>
                                                         </td>
@@ -264,53 +258,54 @@ const AgentDashboard = () => {
 
                         {/* Sidebar / Pending Requests */}
                         <div className="space-y-6">
-                            <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 p-6">
-                                <div className="flex justify-between items-center mb-6">
-                                    <h2 className="text-lg font-bold font-heading">Pending Requests</h2>
-                                    <span className="bg-accent-terracotta text-white text-xs font-bold px-2 py-1 rounded-full">
+                            <div className="bg-white rounded-3xl shadow-lg shadow-navy-900/10 border border-neutral-100 p-8">
+                                <div className="flex justify-between items-center mb-8">
+                                    <h2 className="text-xl font-black font-heading text-navy-900">Pending Requests</h2>
+                                    <span className="bg-navy-100 text-navy-700 text-[10px] font-black px-2.5 py-1 rounded-full">
                                         {agentPendingRequests.length}
                                     </span>
                                 </div>
                                 <div className="space-y-4">
                                     {agentPendingRequests.length === 0 ? (
-                                        <div className="text-center py-6 text-sm text-secondary bg-neutral-50 rounded-xl border border-neutral-100 border-dashed">
-                                            No pending booking requests.
+                                        <div className="text-center py-10 text-text-secondary bg-neutral-50 rounded-2xl border border-neutral-100 border-dashed">
+                                            <Users size={32} className="mx-auto text-neutral-200 mb-4" />
+                                            <p className="font-bold text-navy-900 mb-2">No pending booking requests.</p>
+                                            <p className="text-xs">Your travellers will appear here when they book.</p>
                                         </div>
                                     ) : (
                                         agentPendingRequests.map((request) => {
                                             const tripName = trips.find(t => t.id === request.tripId)?.title || 'Unknown Trip';
-                                            // Format timestamp if it exists, else show 'Just now'
-                                            const timeAgo = request.createdAt?.toDate
-                                                ? new Date(request.createdAt.toDate()).toLocaleDateString()
+                                            const timeAgo = request.created_at
+                                                ? new Date(request.created_at).toLocaleDateString()
                                                 : 'Recently';
 
                                             return (
-                                                <div key={request.id} className="flex items-start gap-4 p-4 rounded-xl border border-neutral-100 hover:border-accent-blue/30 transition-colors">
+                                                <div key={request.id} className="flex items-start gap-4 p-6 rounded-2xl border border-neutral-100 hover:border-amber-200/50 transition-colors bg-neutral-50/30">
                                                     <div className="w-10 h-10 rounded-full bg-neutral-100 flex items-center justify-center flex-shrink-0">
-                                                        <Users size={18} className="text-secondary" />
+                                                        <Users size={16} className="text-text-secondary" />
                                                     </div>
                                                     <div className="flex-1">
                                                         <div className="flex justify-between items-start">
-                                                            <p className="text-sm font-bold text-primary-dark">{request.userName || 'Traveller'}</p>
-                                                            <span className="text-[10px] text-secondary">{timeAgo}</span>
+                                                            <p className="font-bold text-navy-900">{request.user_name || 'Traveller'}</p>
+                                                            <span className="text-[10px] font-bold text-text-secondary">{timeAgo}</span>
                                                         </div>
-                                                        <p className="text-xs text-secondary mt-0.5 max-w-[140px] truncate" title={tripName}>req. {tripName}</p>
-                                                        <div className="flex items-center justify-between mt-3">
-                                                            <span className="text-xs font-medium text-primary-dark bg-neutral-50 px-2 py-1 rounded-md">
+                                                        <p className="text-xs font-bold text-text-secondary mt-1 max-w-[140px] truncate" title={tripName}>req. {tripName}</p>
+                                                        <div className="flex items-center justify-between mt-4">
+                                                            <span className="text-xs font-bold text-navy-700 bg-neutral-100 px-2 py-1 rounded-md">
                                                                 {request.guests || 1} Guest(s)
                                                             </span>
                                                             <div className="flex gap-2">
                                                                 <button
-                                                                    onClick={() => handleUpdateRequestStatus(request.id, request.tripId, 'CONFIRMED', request.guests)}
+                                                                    onClick={() => handleUpdateRequestStatus(request.id, request.trip_id, 'CONFIRMED', request.guests)}
                                                                     disabled={processingRequest === request.id}
-                                                                    className="text-[10px] px-2 py-1 font-bold text-emerald-600 bg-emerald-50 rounded hover:bg-emerald-100 transition-colors disabled:opacity-50"
+                                                                    className="text-[10px] px-2.5 py-1 font-bold text-amber-700 bg-amber-100 rounded-md hover:bg-amber-200 transition-colors disabled:opacity-50"
                                                                 >
                                                                     {processingRequest === request.id ? '...' : 'Accept'}
                                                                 </button>
                                                                 <button
-                                                                    onClick={() => handleUpdateRequestStatus(request.id, request.tripId, 'DECLINED', request.guests)}
+                                                                    onClick={() => handleUpdateRequestStatus(request.id, request.trip_id, 'DECLINED', request.guests)}
                                                                     disabled={processingRequest === request.id}
-                                                                    className="text-[10px] px-2 py-1 font-bold text-rose-600 bg-rose-50 rounded hover:bg-rose-100 transition-colors disabled:opacity-50"
+                                                                    className="text-[10px] px-2.5 py-1 font-bold text-navy-700 bg-navy-100 rounded-md hover:bg-navy-200 transition-colors disabled:opacity-50"
                                                                 >
                                                                     {processingRequest === request.id ? '...' : 'Decline'}
                                                                 </button>
@@ -323,22 +318,22 @@ const AgentDashboard = () => {
                                     )}
                                 </div>
                                 {agentPendingRequests.length > 0 && (
-                                    <button className="w-full mt-6 text-sm font-medium text-accent-blue hover:text-accent-blue-dark transition-colors">
-                                        View All Requests
+                                    <button className="w-full mt-8 text-sm font-bold text-navy-900 hover:text-amber-600 transition-colors no-underline">
+                                        View All Requests <ArrowRight size={14} />
                                     </button>
                                 )}
                             </div>
 
-                            <div className="bg-primary text-white rounded-2xl shadow-sm p-6 relative overflow-hidden">
+                            <div className="bg-navy-900 text-white rounded-3xl shadow-lg shadow-navy-900/20 p-8 relative overflow-hidden">
                                 <div className="relative z-10">
-                                    <h3 className="font-bold font-heading text-lg mb-2">Grow Your Business</h3>
-                                    <p className="text-sm text-white/80 mb-6">Learn how to optimize your trip listings to attract more travellers.</p>
-                                    <button className="bg-white text-primary-dark font-bold text-sm px-4 py-2 rounded-full hover:bg-neutral-50 transition-colors">
+                                    <h3 className="font-black font-heading text-lg mb-2">Grow Your Business</h3>
+                                    <p className="text-white/80 text-sm mb-6">Learn how to optimize your trip listings to attract more travellers.</p>
+                                    <button className="bg-white text-navy-900 font-bold text-sm px-4 py-2 rounded-full hover:bg-neutral-100 transition-colors">
                                         Read Guide
                                     </button>
                                 </div>
                                 <div className="absolute -bottom-6 -right-6 w-32 h-32 bg-white/10 rounded-full blur-2xl"></div>
-                                <div className="absolute top-4 -right-2 w-16 h-16 bg-accent-gold/20 rounded-full blur-xl"></div>
+                                <div className="absolute top-4 -right-2 w-16 h-16 bg-amber-400/20 rounded-full blur-xl"></div>
                             </div>
                         </div>
 
@@ -350,19 +345,28 @@ const AgentDashboard = () => {
 }
 
 const StatCard = ({ icon, label, value, trend, bgColor }) => (
-    <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 p-6 flex items-start gap-4">
-        <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${bgColor}`}>
+    <div className="bg-white rounded-3xl shadow-lg shadow-navy-900/10 border border-neutral-100 p-6 flex items-start gap-4">
+        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 ${bgColor}`}>
             {icon}
         </div>
         <div>
-            <p className="text-sm font-medium text-secondary mb-1">{label}</p>
-            <h3 className="text-2xl font-bold font-heading text-primary-dark">{value}</h3>
-            <p className="text-xs font-medium text-primary mt-1 flex items-center gap-1">
+            <p className="text-[10px] font-black text-text-secondary uppercase tracking-widest mb-1">{label}</p>
+            <h3 className="text-2xl font-black text-navy-900">{value}</h3>
+            <p className="text-xs font-bold text-text-muted mt-1 flex items-center gap-1">
                 <TrendingUp size={12} />
                 {trend}
             </p>
         </div>
     </div>
 )
+
+function ArrowRight({ size = 14, className = '' }) {
+    return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+            <path d="M5 12h14" />
+            <path d="m12 5 7 7-7 7" />
+        </svg>
+    )
+}
 
 export default AgentDashboard
