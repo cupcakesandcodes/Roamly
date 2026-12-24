@@ -2,6 +2,9 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../supabase';
 import { snakeToCamel, camelToSnake } from '../utils/caseUtils';
 
+// ✅ Explicit context exported so useAuth() can reference it.
+const AuthContext = createContext(null);
+
 // Supabase users expose `id`; the app reads `uid` — normalize once here.
 const normalizeUser = (user) => (user ? { ...user, uid: user.id } : null);
 
@@ -52,8 +55,8 @@ export function AuthProvider({ children }) {
             // and preserves the choice made on the Login picker, falling back to 'traveler'.
             const intendedRole = sessionStorage.getItem('roamly_google_role') || 'traveler';
 
-            // 3. Fetch existing profile — wrapped in try/catch so a bad read never
-            // blocks the role-sync that follows. This fixes the reported error:
+            // 3. Fetch existing profile — wrapped in try/catch so a bad read
+            // never blocks the role-sync that follows. This fixes the reported error:
             // "Profile fetch failed ... Cannot coerce the result to a single JSON object".
             let profile = null;
             try {
@@ -101,7 +104,7 @@ export function AuthProvider({ children }) {
 
             // 5. Ensure the profile role matches the intended role.
             // This runs for every auth state change so that a returning user who
-            // picked "Agent" on Login won't be stuck with "Traveler" from a prior session.
+            // picked "Agent" isn't stuck as "Traveler" from a prior session.
             if (profile && profile.role !== intendedRole) {
                 try {
                     await supabase
