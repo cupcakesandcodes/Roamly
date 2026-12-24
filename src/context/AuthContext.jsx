@@ -124,6 +124,7 @@ export function AuthProvider({ children }) {
 
     async function signInWithGoogle(role) {
         sessionStorage.setItem('roamly_google_role', role || 'traveler');
+        sessionStorage.setItem('roamly_google_redirect_done', 'true');
         const { error } = await supabase.auth.signInWithOAuth({
             provider: 'google',
             options: {

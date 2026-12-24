@@ -21,12 +21,13 @@ export default function SignUp() {
         if (sessionStorage.getItem('roamly_google_redirect_done') !== 'true') return;
         sessionStorage.removeItem('roamly_google_redirect_done');
         sessionStorage.removeItem('roamly_google_redirect');
+        const isAgent = userProfile.role === 'agent';
         if (!userProfile.onboardingComplete) {
-            navigate(role === 'traveler' ? '/onboarding/traveler' : '/onboarding/agent');
+            navigate(isAgent ? '/onboarding/agent' : '/onboarding/traveler');
         } else {
-            navigate(role === 'traveler' ? '/discover' : '/agent/dashboard');
+            navigate(isAgent ? '/agent/dashboard' : '/discover');
         }
-    }, [currentUser, userProfile, authLoading, navigate, role]);
+    }, [currentUser, userProfile, authLoading, navigate]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();

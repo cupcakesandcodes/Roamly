@@ -7,6 +7,7 @@ export default function Login() {
     const navigate = useNavigate();
     const { signInWithEmail, signInWithGoogle, currentUser, userProfile, loading: authLoading } = useAuth();
 
+    const [googleRole, setGoogleRole] = useState('traveler');
     const [showPassword, setShowPassword] = useState(false);
     const [form, setForm] = useState({ email: '', password: '' });
     const [loading, setLoading] = useState(false);
@@ -18,10 +19,11 @@ export default function Login() {
         if (sessionStorage.getItem('roamly_google_redirect_done') !== 'true') return;
         sessionStorage.removeItem('roamly_google_redirect_done');
         sessionStorage.removeItem('roamly_google_redirect');
+        const isAgent = userProfile.role === 'agent';
         if (!userProfile.onboardingComplete) {
-            navigate('/onboarding/traveler');
+            navigate(isAgent ? '/onboarding/agent' : '/onboarding/traveler');
         } else {
-            navigate('/discover');
+            navigate(isAgent ? '/agent/dashboard' : '/discover');
         }
     }, [currentUser, userProfile, authLoading, navigate]);
 
@@ -54,7 +56,7 @@ export default function Login() {
         setError('');
         setLoading(true);
         try {
-            await signInWithGoogle(); // triggers redirect to Google
+            await signInWithGoogle(googleRole); // triggers redirect to Google
         } catch (err) {
             console.error(err);
             setError(err.message || 'Google sign-in failed.');
@@ -96,6 +98,16 @@ export default function Login() {
                             <p className="text-sm text-red-700">{error}</p>
                         </div>
                     )}
+
+                    <p className="text-xs font-bold text-secondary uppercase tracking-widest mb-2">New here? Pick your account type first</p>
+                    <div className="grid grid-cols-2 gap-3 mb-4">
+                        <button type="button" onClick={() => setGoogleRole('traveler')} className={`py-2.5 px-3 rounded-xl text-sm font-bold border transition-all ${googleRole === 'traveler' ? 'bg-navy-900 text-white border-navy-900 shadow-lg shadow-navy-900/10' : 'bg-white text-text-secondary border-neutral-200 hover:border-amber-400 hover:text-navy-900'}`}>
+                            I'm a Traveler
+                        </button>
+                        <button type="button" onClick={() => setGoogleRole('agent')} className={`py-2.5 px-3 rounded-xl text-sm font-bold border transition-all ${googleRole === 'agent' ? 'bg-navy-900 text-white border-navy-900 shadow-lg shadow-navy-900/10' : 'bg-white text-text-secondary border-neutral-200 hover:border-amber-400 hover:text-navy-900'}`}>
+                            I'm an Agent
+                        </button>
+                    </div>
 
                     <div className="grid grid-cols-2 gap-3 mb-6">
                         <button onClick={handleGoogleLogin} disabled={loading} className="flex items-center justify-center gap-2 py-3 px-4 bg-white border border-neutral-200 rounded-xl text-sm font-medium hover:bg-neutral-50 transition-colors shadow-sm disabled:opacity-50">
